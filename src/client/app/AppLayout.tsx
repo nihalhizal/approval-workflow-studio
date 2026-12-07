@@ -1,14 +1,17 @@
 import { useEffect, useRef } from 'react';
-import { Link, NavLink, Outlet, useLocation } from 'react-router';
+import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from 'react-router';
 import { PAGE_HEADING_ID } from '@client/components/PageHeader';
-import { InboxIcon } from '@client/components/ui/icons';
+import { DocumentIcon, InboxIcon } from '@client/components/ui/icons';
 import { cn } from '@client/lib/cn';
 import { ErrorBoundary } from './ErrorBoundary';
 import { requestHeadingFocus, takeHeadingFocusRequest } from './headingFocus';
 import { PersonaSwitcher } from './PersonaSwitcher';
 import { WorkspaceFooter } from './WorkspaceFooter';
 
-const NAV_ITEMS = [{ to: '/', label: 'Inbox', icon: InboxIcon, end: true }];
+const NAV_ITEMS = [
+  { to: '/', label: 'Inbox', icon: InboxIcon, end: true },
+  { to: '/documents', label: 'Documents', icon: DocumentIcon, end: false },
+];
 
 export function AppLayout() {
   const location = useLocation();
@@ -23,7 +26,7 @@ export function AppLayout() {
         Skip to content
       </a>
       <header className="border-border bg-surface sticky top-0 z-20 border-b">
-        <div className="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4 sm:px-6">
+        <div className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-4 sm:gap-4 sm:px-6">
           <Link to="/" className="flex items-center gap-2 rounded-md font-semibold">
             <img src="/favicon.svg" alt="" width={28} height={28} />
             <span className="hidden sm:inline">Approval Workflow Studio</span>
@@ -38,14 +41,14 @@ export function AppLayout() {
                     end={end}
                     className={({ isActive }) =>
                       cn(
-                        'flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium',
+                        'flex items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium sm:px-3',
                         isActive
                           ? 'bg-accent-soft text-accent-strong'
                           : 'text-ink-muted hover:bg-surface-muted hover:text-ink',
                       )
                     }
                   >
-                    <Icon />
+                    <Icon className="hidden sm:block" />
                     {label}
                   </NavLink>
                 </li>
@@ -65,6 +68,8 @@ export function AppLayout() {
         </ErrorBoundary>
       </main>
       <WorkspaceFooter />
+      {/* New pages start at the top; Back and Forward return to where you were. */}
+      <ScrollRestoration />
     </div>
   );
 }

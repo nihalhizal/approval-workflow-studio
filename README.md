@@ -12,8 +12,18 @@ TypeScript and Hono for the fictional company **Kestrel Works**; all data is syn
 - **Inbox** for the persona you act as: documents waiting for _your_ action (the task depends on
   your roles and the workflow rules, oldest first), your documents that are with others, and
   status counts for everything you can see
-- **Document view** (read-only for now) with status, author, revision and tags; someone else's
-  draft shows "not found", exactly as the API answers
+- **Document list**: search, status tabs with counts, category, "only mine", sorting and
+  pagination. All of it lives in the URL, so a filtered view survives a reload, can be shared
+  and works with Back
+- **Create and edit documents**: the form validates with the same schema as the API and shows
+  each problem next to its field; the Edit button appears only when the rules allow it, and a
+  page opened directly explains why editing is not possible
+- **Edit conflicts are detected**: if someone else saved first, nothing is overwritten
+  silently. You choose to save over their change or to discard yours and load the latest
+- **Unsaved changes are protected**: leaving the editor asks first (in-app links and the
+  browser's close or reload)
+- **Document view** with status, author, revision and tags; someone else's draft shows "not
+  found", exactly as the API answers
 - **Demo persona switcher**: act as any of the 8 synthetic people; the choice survives a reload
 - **Reset demo data** from the footer, after a confirmation dialog
 - Shared loading, empty and error states (retry only when retrying can help), an error
@@ -33,6 +43,25 @@ TypeScript and Hono for the fictional company **Kestrel Works**; all data is syn
 - Typed fetch client that turns network, HTTP and parse failures into one `ApiError` type
 - Unit tests (Vitest + React Testing Library), end-to-end and accessibility tests
   (Playwright + axe) on desktop and mobile viewports, and CI on GitHub Actions
+
+## Frontend decisions
+
+- **The URL is the state of the document list.** Filters are read from and written to the query
+  string with the same parser the API uses (`shared/queries.ts`), so the client cannot build a
+  query the server would read differently. An invalid hand-edited URL falls back to the
+  unfiltered list instead of an error page.
+- **One validation schema** (`shared/documents.ts`) checks the form before sending and the API
+  on arrival, with messages written for people. The server's field errors map onto the same
+  fields, so both paths look the same.
+- **Optimistic concurrency in the UI**: every edit sends the version it started from. A
+  `409 VERSION_CONFLICT` keeps the user's input and offers an explicit choice.
+- **Data router** (`createBrowserRouter`) for `useBlocker`, which only works there. Data loading
+  stays in TanStack Query; there are no route loaders.
+- **Cache per persona**: query keys start with the user id, so switching persona never shows
+  data fetched with someone else's permissions. A save updates the document's cache entry and
+  refetches the lists.
+- **Vendor chunks**: React, React Router and other libraries are built into separate files so
+  that a change to app code does not invalidate the browser's cached copy of the libraries.
 
 ## Workflow and permissions
 
@@ -124,13 +153,13 @@ this API does not answer.
 
 ## Tech stack
 
-| Area     | Choice                                                            |
-| -------- | ----------------------------------------------------------------- |
-| Frontend | React 19, TypeScript, Vite, React Router, TanStack Query          |
-| UI       | Tailwind CSS 4, Radix primitives (dialog, dropdown menu)          |
-| API      | Hono on Node.js, contract types shared with the client            |
-| Testing  | Vitest, React Testing Library, Playwright, axe-core               |
-| Quality  | ESLint (strict type-checked + jsx-a11y), Prettier, GitHub Actions |
+| Area     | Choice                                                                 |
+| -------- | ---------------------------------------------------------------------- |
+| Frontend | React 19, TypeScript, Vite, React Router (data router), TanStack Query |
+| UI       | Tailwind CSS 4, Radix primitives (dialog, dropdown menu)               |
+| API      | Hono on Node.js, contract types shared with the client                 |
+| Testing  | Vitest, React Testing Library, Playwright, axe-core                    |
+| Quality  | ESLint (strict type-checked + jsx-a11y), Prettier, GitHub Actions      |
 
 ## Getting started
 
@@ -165,7 +194,7 @@ src/
   client/
     app/        shell: routing, layout, persona switcher, error boundary, announcer
     session/    demo workspace session and the current persona
-    features/   inbox/, documents/ — pages, components and their queries
+    features/   inbox/, documents/ (list, view, editor) — pages, components, queries
     components/ shared UI (buttons, badges, dialog, loading / empty / error states)
     lib/        fetch client, labels, formatting
   test/     test setup; client tests call the real API in-process (no hand-written mocks)
@@ -187,7 +216,7 @@ e2e/        Playwright tests
 1. ~~Domain core: workflow state machine, role policy with separation of duties, hash-chained audit log~~ ✓
 2. ~~API: documents, transitions with optimistic concurrency, comments, synthetic seed data~~ ✓
 3. ~~App shell: routing, demo persona switcher, shared loading / empty / error states~~ ✓
-4. Document list and editor
+4. ~~Document list and editor~~ ✓
 5. Document detail: actions, comments, revision diff, timeline
 6. Audit log with integrity check and CSV export; role management and permission matrix
 7. Full end-to-end role flows, accessibility and mobile checks

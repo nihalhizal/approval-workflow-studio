@@ -65,3 +65,25 @@ export const AlertIcon = (props: IconProps) => (
     <path d="M8 6.5v3M8 11.5v.01" />
   </Icon>
 );
+export const PlusIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M8 3v10M3 8h10" />
+  </Icon>
+);
+export const PencilIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M10.5 2.5 13.5 5.5 5.5 13.5H2.5v-3l8-8Z" />
+    <path d="m9 4 3 3" />
+  </Icon>
+);
+export const SearchIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <circle cx="7" cy="7" r="4.5" />
+    <path d="m10.5 10.5 3 3" />
+  </Icon>
+);
+export const ChevronLeftIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="m10 3.5-4.5 4.5 4.5 4.5" />
+  </Icon>
+);

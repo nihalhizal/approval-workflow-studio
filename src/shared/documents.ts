@@ -56,17 +56,49 @@ export interface Comment {
   readonly createdAt: string;
 }
 
+// Messages are written for people: the form shows them next to the field and
+// the API returns them in `issues`, so both say the same thing.
 const tagSchema = z
   .string()
-  .check(z.trim(), z.toLowerCase(), z.minLength(1), z.maxLength(LIMITS.tagMax));
+  .check(
+    z.trim(),
+    z.toLowerCase(),
+    z.minLength(1, 'Tags cannot be empty.'),
+    z.maxLength(LIMITS.tagMax, `Each tag can be at most ${LIMITS.tagMax} characters.`),
+  );
 
 export const documentContentSchema = z.object({
-  title: z.string().check(z.trim(), z.minLength(LIMITS.titleMin), z.maxLength(LIMITS.titleMax)),
-  summary: z.string().check(z.trim(), z.maxLength(LIMITS.summaryMax)),
-  body: z.string().check(z.trim(), z.minLength(1), z.maxLength(LIMITS.bodyMax)),
-  category: z.enum(CATEGORIES),
+  title: z
+    .string('Enter a title.')
+    .check(
+      z.trim(),
+      z.minLength(LIMITS.titleMin, `Enter a title of at least ${LIMITS.titleMin} characters.`),
+      z.maxLength(LIMITS.titleMax, `Keep the title to ${LIMITS.titleMax} characters or fewer.`),
+    ),
+  summary: z
+    .string('Enter a summary.')
+    .check(
+      z.trim(),
+      z.maxLength(
+        LIMITS.summaryMax,
+        `Keep the summary to ${LIMITS.summaryMax} characters or fewer.`,
+      ),
+    ),
+  body: z
+    .string('Enter the document text.')
+    .check(
+      z.trim(),
+      z.minLength(1, 'Enter the document text.'),
+      z.maxLength(
+        LIMITS.bodyMax,
+        `Keep the text to ${LIMITS.bodyMax.toLocaleString('en')} characters or fewer.`,
+      ),
+    ),
+  category: z.enum(CATEGORIES, 'Choose a category.'),
   tags: z.pipe(
-    z.array(tagSchema).check(z.maxLength(LIMITS.tagsMax)),
+    z
+      .array(tagSchema, 'Tags must be a list.')
+      .check(z.maxLength(LIMITS.tagsMax, `Use at most ${LIMITS.tagsMax} tags.`)),
     // Duplicates after normalization collapse to one tag.
     z.transform((tags: string[]) => [...new Set(tags)]),
   ),

@@ -1,20 +1,22 @@
 import { Link, useParams } from 'react-router';
+import { can } from '@shared/domain/policy';
 import { Avatar } from '@client/components/Avatar';
 import { PageHeader } from '@client/components/PageHeader';
 import { Badge, StatusBadge } from '@client/components/ui/Badge';
 import { buttonClasses } from '@client/components/ui/buttonClasses';
-import { ArrowLeftIcon } from '@client/components/ui/icons';
-import { EmptyState, ErrorState, LoadingState } from '@client/components/ui/states';
+import { ArrowLeftIcon, PencilIcon } from '@client/components/ui/icons';
+import { ErrorState, LoadingState } from '@client/components/ui/states';
 import { ApiError } from '@client/lib/api';
 import { formatDateTime } from '@client/lib/format';
 import { CATEGORY_LABELS } from '@client/lib/labels';
 import { useSession } from '@client/session/session';
 import { useDocument } from './api';
+import { DocumentNotFound } from './DocumentNotFound';
 
 export function DocumentPage() {
   const { id = '' } = useParams();
   const query = useDocument(id);
-  const { usersById } = useSession();
+  const { currentUser, usersById } = useSession();
 
   if (query.isPending) {
     return (
@@ -55,6 +57,14 @@ export function DocumentPage() {
           </>
         }
         description={document.summary || undefined}
+        actions={
+          can(currentUser, 'edit', document) && (
+            <Link to={`/documents/${document.id}/edit`} className={buttonClasses('secondary')}>
+              <PencilIcon />
+              Edit
+            </Link>
+          )
+        }
       />
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_16rem]">
         <div className="border-border bg-surface rounded-lg border p-5 sm:p-8">
@@ -115,32 +125,20 @@ export function DocumentPage() {
   );
 }
 
-function BackLink() {
+export function BackLink({
+  to = '/documents',
+  label = 'All documents',
+}: {
+  to?: string;
+  label?: string;
+}) {
   return (
     <Link
-      to="/"
+      to={to}
       className="text-ink-muted hover:text-ink mb-4 inline-flex items-center gap-1.5 text-sm"
     >
       <ArrowLeftIcon />
-      Back to inbox
+      {label}
     </Link>
-  );
-}
-
-function DocumentNotFound() {
-  return (
-    <>
-      <PageHeader title="Document not found" />
-      <EmptyState
-        title="This document does not exist or you cannot see it"
-        action={
-          <Link to="/" className={buttonClasses('secondary')}>
-            Go to your inbox
-          </Link>
-        }
-      >
-        Drafts are visible only to their author and admins. Try switching to another demo user.
-      </EmptyState>
-    </>
   );
 }

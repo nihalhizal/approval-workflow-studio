@@ -14,6 +14,7 @@ export function ConfirmDialog({
   title,
   description,
   confirmLabel,
+  cancelLabel = 'Cancel',
   tone = 'primary',
   pending = false,
   error,
@@ -24,6 +25,7 @@ export function ConfirmDialog({
   title: string;
   description: ReactNode;
   confirmLabel: string;
+  cancelLabel?: string;
   tone?: 'primary' | 'danger';
   pending?: boolean;
   error?: ReactNode;
@@ -42,12 +44,14 @@ export function ConfirmDialog({
             returnFocusRef.current = active instanceof HTMLElement ? active : null;
           }}
           onCloseAutoFocus={(event) => {
+            // Radix would focus its Trigger, which this dialog does not use.
+            event.preventDefault();
             const opener = returnFocusRef.current;
             returnFocusRef.current = null;
-            if (opener?.isConnected) {
-              event.preventDefault();
-              opener.focus();
-            }
+            // If closing led somewhere else (a navigation focused the new page), leave focus there.
+            const active = document.activeElement;
+            const focusMoved = active !== null && active !== document.body;
+            if (!focusMoved && opener?.isConnected) opener.focus();
           }}
           className="bg-surface fixed top-1/2 left-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-xl p-6 shadow-xl"
         >
@@ -62,7 +66,7 @@ export function ConfirmDialog({
           )}
           <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <Dialog.Close asChild>
-              <Button disabled={pending}>Cancel</Button>
+              <Button disabled={pending}>{cancelLabel}</Button>
             </Dialog.Close>
             <Button variant={tone} onClick={onConfirm} disabled={pending}>
               {pending ? 'Working…' : confirmLabel}

@@ -1,3 +1,4 @@
+import type { DocumentSort } from '@shared/api';
 import type { DocumentStatus, Role, TransitionAction } from '@shared/domain/model';
 import { TRANSITIONS } from '@shared/domain/model';
 import type { Category } from '@shared/documents';
@@ -52,3 +53,10 @@ export function initials(name: string): string {
     .map((part) => part[0]?.toUpperCase() ?? '')
     .join('');
 }
+
+export const SORT_LABELS: Record<DocumentSort, string> = {
+  updated_desc: 'Newest update',
+  updated_asc: 'Oldest update',
+  title_asc: 'Title A–Z',
+  title_desc: 'Title Z–A',
+};
