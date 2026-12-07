@@ -4,10 +4,17 @@ A document approval workflow — **draft → review → approve → publish** �
 permissions, separation of duties and a tamper-evident audit trail. Built with React,
 TypeScript and Hono for the fictional company **Kestrel Works**; all data is synthetic.
 
-> **Status: in development.** This README describes what exists today and is updated with
-> every stage. The planned scope is listed under [Roadmap](#roadmap).
+![Inbox of a reviewer: documents waiting for their action, oldest first](docs/screenshots/inbox.png)
 
-## What works today
+| Workflow step with a required comment                                   | Revision comparison                                                             |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| ![Request changes dialog](docs/screenshots/workflow-step.png)           | ![Word-level diff between two revisions](docs/screenshots/revision-compare.png) |
+| **Audit log with the integrity check after a simulated tamper**         | **Permission matrix generated from the policy**                                 |
+| ![Audit log and failed integrity check](docs/screenshots/audit-log.png) | ![Permission matrix by role and status](docs/screenshots/permission-matrix.png) |
+
+<img src="docs/screenshots/document-mobile.png" alt="Document page on a phone-sized screen" width="280">
+
+## Features
 
 - **Inbox** for the persona you act as: documents waiting for _your_ action (the task depends on
   your roles and the workflow rules, oldest first), your documents that are with others, and
@@ -56,7 +63,8 @@ TypeScript and Hono for the fictional company **Kestrel Works**; all data is syn
   see [Workflow and permissions](#workflow-and-permissions)
 - **REST API** for documents, workflow transitions, revisions, comments, role management and the
   audit log — see [API](#api)
-- **Isolated demo workspaces**: every visitor gets their own seeded copy of the data
+- **Isolated demo workspaces**: every visitor gets their own seeded copy of the data, kept in
+  Redis when deployed so it survives cold starts and is shared by all function instances
 - **Synthetic seed data**: 8 people and 14 documents in every workflow status, created by running
   the real workflow, so the seeded audit chain is genuine and verifies
 - Project scaffold: React 19 + Vite frontend, Hono API server, shared TypeScript contract
@@ -198,8 +206,31 @@ for `409 VERSION_CONFLICT`. Other codes: `401`, `404`, `413`, `415`, `422` (`COM
 - **Invisible means not found**: someone else's draft answers `404`, not `403`, so the API does
   not reveal that it exists.
 - **Workspaces** (`server/workspaces.ts`): a random id in an `HttpOnly`, `SameSite=Lax` cookie
-  selects the visitor's workspace. Unused workspaces expire after 24 hours; at most 500 are kept
-  in memory (least recently used dropped first); each holds at most 200 documents.
+  selects the visitor's workspace. Unused workspaces expire after 24 hours; each holds at most
+  200 documents. In memory, at most 500 are kept (least recently used dropped first).
+
+### Storage
+
+The server picks its storage at start-up (`server/storage.ts`):
+
+- **Local development and tests**: in memory, in one process.
+- **Deployed (Vercel Functions)**: Upstash Redis over its REST API. The serverless entry
+  refuses to start without it, because in-memory data would differ from one function
+  instance to the next.
+
+Each workspace is stored as **one JSON snapshot with a version token**
+(`server/repository/snapshot.ts`). A request loads the snapshot, runs the same service code
+on a copy, and writes it back only if the token is still the one it read — a compare-and-set
+done atomically by a small Lua script in Redis (`server/repository/upstash.ts`). If another
+request wrote first, the work is redone on fresh data (up to 4 attempts, then `503 BUSY`).
+Read-only requests never write. So two concurrent workflow steps on the same document give
+one success and one `409 VERSION_CONFLICT`, concurrent comments are all kept, and the audit
+hash chain stays valid; `server/serverless.test.ts` checks this with several app instances
+sharing one store.
+
+A whole snapshot per workspace is simple and atomic, and fits the demo: a freshly seeded
+workspace is about 37 KB of JSON. It would not suit large or shared data, where per-record
+keys or a relational database would be the right shape.
 
 ### Demo identity
 
@@ -217,6 +248,7 @@ this API does not answer.
 | Frontend | React 19, TypeScript, Vite, React Router (data router), TanStack Query |
 | UI       | Tailwind CSS 4, Radix primitives (dialog, dropdown menu)               |
 | API      | Hono on Node.js, contract types shared with the client                 |
+| Storage  | In memory locally; Upstash Redis (REST) when deployed on Vercel        |
 | Testing  | Vitest, React Testing Library, Playwright, axe-core                    |
 | Quality  | ESLint (strict type-checked + jsx-a11y), Prettier, GitHub Actions      |
 
@@ -229,6 +261,21 @@ nvm use
 npm install
 npm run dev        # web on http://localhost:5174, API on http://localhost:8788
 ```
+
+## Deploying to Vercel
+
+1. Import the GitHub repository as a new Vercel project. `vercel.json` sets the install and
+   build commands; no framework preset is needed.
+2. In the project's **Storage** tab, add **Upstash for Redis** from the Vercel Marketplace and
+   connect it to the project. This sets `KV_REST_API_URL` and `KV_REST_API_TOKEN`
+   (`UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` work too).
+3. Deploy. `npm run build:vercel` builds the frontend and writes the
+   [Build Output API](https://vercel.com/docs/build-output-api) layout to `.vercel/output`:
+   static files with long-lived caching for hashed assets, and one Node.js function that
+   serves `/api/*`.
+
+To run the storage contract tests against a real database, put the same two variables in
+the environment and run `npm test`; without them those tests are skipped.
 
 ## Testing
 
@@ -259,15 +306,17 @@ reader (VoiceOver, NVDA) by a person, which has not been done for this project y
 
 ## Scripts
 
-| Command            | What it does                                                  |
-| ------------------ | ------------------------------------------------------------- |
-| `npm run dev`      | Vite dev server and API server with reload                    |
-| `npm run build`    | Type-check and build the frontend into `dist/`                |
-| `npm start`        | Serve the built app and the API together on port 4174         |
-| `npm test`         | Unit and integration tests                                    |
-| `npm run test:e2e` | Playwright end-to-end and accessibility tests (builds first)  |
-| `npm run lint`     | ESLint                                                        |
-| `npm run check`    | Typecheck, lint, format check, tests and build — what CI runs |
+| Command                | What it does                                                  |
+| ---------------------- | ------------------------------------------------------------- |
+| `npm run dev`          | Vite dev server and API server with reload                    |
+| `npm run build`        | Type-check and build the frontend into `dist/`                |
+| `npm start`            | Serve the built app and the API together on port 4174         |
+| `npm test`             | Unit and integration tests                                    |
+| `npm run test:e2e`     | Playwright end-to-end and accessibility tests (builds first)  |
+| `npm run lint`         | ESLint                                                        |
+| `npm run check`        | Typecheck, lint, format check, tests and build — what CI runs |
+| `npm run build:vercel` | Build and write the Vercel output to `.vercel/output`         |
+| `npm run screenshots`  | Recreate the README screenshots in `docs/screenshots/`        |
 
 Before the first end-to-end run, install the browser: `npx playwright install chromium`.
 
@@ -276,7 +325,8 @@ Before the first end-to-end run, install the browser: `npx playwright install ch
 ```
 src/
   shared/   API contract and workflow domain (domain/), used by client and server
-  server/   Hono API, service layer, repository, workspaces, seed data
+  server/   Hono API, service layer, repository (memory, snapshot, Upstash), workspaces,
+            storage selection, Node and Vercel entries, seed data
   client/
     app/        shell: routing, layout, persona switcher, error boundary, announcer
     session/    demo workspace session and the current persona
@@ -285,17 +335,21 @@ src/
     lib/        fetch client, labels, formatting, word diff, CSV, permission matrix
   test/     test setup; client tests call the real API in-process (no hand-written mocks)
 e2e/        Playwright tests: role flows, accessibility and reflow sweep, keyboard; shared fixture
+scripts/    Vercel build output, README screenshots
+docs/       screenshots
 ```
 
 ## Known limitations
 
-- Workspaces live in the memory of one server process: they are lost on restart, and on a
-  serverless platform consecutive requests may reach different instances. Durable storage for
-  the deployed demo is planned for the deployment stage.
+- Each request reads and writes the whole workspace snapshot. Concurrent writes to one
+  workspace are serialized by retries, which is fine for one visitor's demo data but would
+  not scale to many people writing to the same workspace.
 - Document lists are filtered and sorted in memory. That suits the workspace cap of 200
   documents; a database implementation would push this into queries.
-- Requests without a cookie create new workspaces, so a flood of them could push active
-  workspaces out of the 500-workspace cap. A production deployment would add rate limiting.
+- Requests without a cookie create new workspaces: in memory, a flood of them could push
+  active workspaces out of the 500-workspace cap; in Redis, it would fill the database until
+  the 24-hour expiry. A production deployment would add rate limiting.
+- Testing with a screen reader by a person has not been done (see [Testing](#testing)).
 
 ## Roadmap
 
@@ -306,7 +360,7 @@ e2e/        Playwright tests: role flows, accessibility and reflow sweep, keyboa
 5. ~~Document detail: actions, comments, revision diff, timeline~~ ✓
 6. ~~Audit log with integrity check and CSV export; role management and permission matrix~~ ✓
 7. ~~Full end-to-end role flows, accessibility and mobile checks~~ ✓
-8. Deployment, screenshots and final documentation
+8. ~~Deployment, screenshots and final documentation~~ ✓
 
 ## License
 

@@ -13,6 +13,7 @@ import { Hono } from 'hono';
 import { compress } from 'hono/compress';
 import { createApp } from './app.ts';
 import { IMMUTABLE_ASSET_CACHE, SECURITY_HEADERS } from './securityHeaders.ts';
+import { createWorkspaceStore } from './storage.ts';
 
 const { values: args } = parseArgs({
   options: {
@@ -32,7 +33,8 @@ server.use(async (c, next) => {
   await next();
   for (const [name, value] of Object.entries(SECURITY_HEADERS)) c.res.headers.set(name, value);
 });
-server.route('/', createApp());
+const { store, kind } = createWorkspaceStore(process.env);
+server.route('/', createApp({ registry: store }));
 
 if (args.static !== undefined) {
   const root = resolve(args.static);
@@ -52,7 +54,7 @@ if (args.static !== undefined) {
 
 const httpServer = serve({ fetch: server.fetch, port }, (info) => {
   const mode = args.static === undefined ? 'API' : `API + static files from ${args.static}`;
-  console.log(`[api] ${mode} listening on http://localhost:${info.port}`);
+  console.log(`[api] ${mode} listening on http://localhost:${info.port} (workspaces: ${kind})`);
 });
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {

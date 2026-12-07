@@ -33,14 +33,20 @@ import {
 import { parseAuditParams, parseDocumentListParams, toIssues } from '../shared/queries.ts';
 import { DEFAULT_USER_ID } from './seed/content.ts';
 import type { ServiceError, ServiceResult } from './service.ts';
-import { WorkspaceRegistry, isWorkspaceId, type Workspace } from './workspaces.ts';
+import { WriteContentionError } from './repository/snapshot.ts';
+import {
+  WorkspaceRegistry,
+  isWorkspaceId,
+  type Workspace,
+  type WorkspaceStore,
+} from './workspaces.ts';
 
 export const WORKSPACE_COOKIE = 'aws_workspace';
 /** Request bodies are small JSON documents; anything larger is refused before parsing. */
 export const MAX_BODY_BYTES = 64 * 1024;
 
 export interface AppOptions {
-  registry?: WorkspaceRegistry;
+  registry?: WorkspaceStore;
   /** Called for unexpected errors; defaults to `console.error`. */
   onUnexpectedError?: (error: unknown) => void;
 }
@@ -256,6 +262,9 @@ export function createApp({
   });
 
   app.onError((error) => {
+    if (error instanceof WriteContentionError) {
+      return errorResponse(503, { code: 'BUSY', message: error.message });
+    }
     onUnexpectedError(error);
     // Never leak internals (stack traces, messages) to clients.
     return errorResponse(500, { code: 'INTERNAL_ERROR', message: 'Something went wrong.' });

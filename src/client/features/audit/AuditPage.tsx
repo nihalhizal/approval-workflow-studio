@@ -215,7 +215,7 @@ function EventTable({
                     <span className="text-ink-muted">—</span>
                   )}
                 </td>
-                <td className="px-3 py-2">
+                <td className="px-3 py-2 whitespace-nowrap">
                   <code className="font-mono text-xs" title={event.hash}>
                     {shortHash(event.hash)}
                   </code>

@@ -124,6 +124,7 @@ export type ApiErrorCode =
   | 'LIMIT_REACHED'
   | 'PAYLOAD_TOO_LARGE'
   | 'UNSUPPORTED_MEDIA_TYPE'
+  | 'BUSY'
   | 'INTERNAL_ERROR';
 
 export interface ApiIssue {
