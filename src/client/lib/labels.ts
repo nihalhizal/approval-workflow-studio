@@ -28,6 +28,13 @@ export const ROLE_LABELS: Record<Role, string> = {
   admin: 'Admin',
 };
 
+export const ROLE_DESCRIPTIONS: Record<Role, string> = {
+  author: 'Writes documents and sends them for review.',
+  reviewer: 'Approves documents or asks for changes, never on their own work.',
+  publisher: 'Publishes approved documents and archives old ones.',
+  admin: 'Sees the audit log and changes people’s roles.',
+};
+
 export function actionLabel(action: TransitionAction): string {
   return TRANSITIONS[action].label;
 }

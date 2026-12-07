@@ -43,6 +43,14 @@ export interface SessionResponse {
   defaultUserId: string;
 }
 
+export interface UserListResponse {
+  items: User[];
+}
+
+export interface UserResponse {
+  user: User;
+}
+
 export interface DocumentSummary {
   id: string;
   title: string;

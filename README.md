@@ -30,6 +30,20 @@ TypeScript and Hono for the fictional company **Kestrel Works**; all data is syn
   discussion, in one chronological feed read from the audit log, with a comment box
 - **Revision comparison**: pick any two revisions and see what changed, field by field, with a
   word-level diff that uses strike-through and underline, not colour alone
+- **Audit log** (admins only; others are told who to switch to): every event, newest first,
+  filtered by event type, person and document (each document page links to its own events).
+  Filters and page live in the URL
+- **Integrity check in the browser**: the page downloads the whole hash chain and recomputes
+  every SHA-256 hash with Web Crypto, then shows whether the server's own check agrees. A
+  "tamper with a local copy" button changes one event in memory and shows that the check
+  catches it, without touching the stored log
+- **CSV export** of every event that matches the filters (all pages, not just the visible
+  one), protected against spreadsheet formula injection
+- **People and roles**: everyone in the workspace with their roles. Admins change roles in a
+  dialog; removing the last admin is refused with an explanation. A change takes effect at
+  once: the persona's navigation, buttons and inbox follow the new roles
+- **Permission matrix** of what each role can do and under which conditions, generated from
+  the policy itself
 - **Document view** with status, author, revision and tags; someone else's draft shows "not
   found", exactly as the API answers
 - **Demo persona switcher**: act as any of the 8 synthetic people; the choice survives a reload
@@ -78,6 +92,19 @@ TypeScript and Hono for the fictional company **Kestrel Works**; all data is syn
 - **Cache per persona**: query keys start with the user id, so switching persona never shows
   data fetched with someone else's permissions. A save updates the document's cache entry and
   refetches the lists.
+- **Verify where the user is.** The integrity check runs in the browser on the raw chain
+  instead of trusting a "valid" flag from the server; the server's verdict is shown next to
+  it for comparison. The UI says plainly that a hash chain makes changes evident, not
+  impossible.
+- **CSV export without formula injection**: cells starting with `=`, `+`, `-`, `@`, a tab or a
+  carriage return get a leading apostrophe, so a document title cannot run a formula when
+  the file is opened in a spreadsheet. A byte order mark keeps names like "Marín" intact.
+- **The permission matrix cannot drift from the rules**: it is computed by asking `decide()`
+  about every role, status and ownership combination, so it shows what the server enforces
+  rather than a hand-written table.
+- **Wide tables scroll inside a labelled, focusable region**, so keyboard users can scroll
+  them and the page itself never scrolls sideways on a phone. On small screens the main
+  navigation moves to its own scrollable row.
 - **Vendor chunks**: React, React Router and other libraries are built into separate files so
   that a change to app code does not invalidate the browser's cached copy of the libraries.
 
@@ -212,9 +239,9 @@ src/
   client/
     app/        shell: routing, layout, persona switcher, error boundary, announcer
     session/    demo workspace session and the current persona
-    features/   inbox/, documents/ (list, view, editor) — pages, components, queries
+    features/   inbox/, documents/ (list, view, editor), audit/, people/ — pages, components, queries
     components/ shared UI (buttons, badges, dialog, loading / empty / error states)
-    lib/        fetch client, labels, formatting
+    lib/        fetch client, labels, formatting, word diff, CSV, permission matrix
   test/     test setup; client tests call the real API in-process (no hand-written mocks)
 e2e/        Playwright tests
 ```
@@ -236,7 +263,7 @@ e2e/        Playwright tests
 3. ~~App shell: routing, demo persona switcher, shared loading / empty / error states~~ ✓
 4. ~~Document list and editor~~ ✓
 5. ~~Document detail: actions, comments, revision diff, timeline~~ ✓
-6. Audit log with integrity check and CSV export; role management and permission matrix
+6. ~~Audit log with integrity check and CSV export; role management and permission matrix~~ ✓
 7. Full end-to-end role flows, accessibility and mobile checks
 8. Deployment, screenshots and final documentation
 

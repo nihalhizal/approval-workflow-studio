@@ -1,8 +1,10 @@
 import { useEffect, useRef } from 'react';
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from 'react-router';
 import { PAGE_HEADING_ID } from '@client/components/PageHeader';
-import { DocumentIcon, InboxIcon } from '@client/components/ui/icons';
+import { decideCapability } from '@shared/domain/policy';
+import { DocumentIcon, InboxIcon, PeopleIcon, ShieldIcon } from '@client/components/ui/icons';
 import { cn } from '@client/lib/cn';
+import { useSession } from '@client/session/session';
 import { ErrorBoundary } from './ErrorBoundary';
 import { requestHeadingFocus, takeHeadingFocusRequest } from './headingFocus';
 import { PersonaSwitcher } from './PersonaSwitcher';
@@ -11,11 +13,16 @@ import { WorkspaceFooter } from './WorkspaceFooter';
 const NAV_ITEMS = [
   { to: '/', label: 'Inbox', icon: InboxIcon, end: true },
   { to: '/documents', label: 'Documents', icon: DocumentIcon, end: false },
+  { to: '/people', label: 'People', icon: PeopleIcon, end: false },
+  { to: '/audit', label: 'Audit log', icon: ShieldIcon, end: false, adminOnly: true },
 ];
 
 export function AppLayout() {
   const location = useLocation();
   useFocusHeadingOnNavigation(location.pathname);
+  const { currentUser } = useSession();
+  const canSeeAudit = decideCapability(currentUser, 'view_audit_log').allowed;
+  const navItems = NAV_ITEMS.filter((item) => !item.adminOnly || canSeeAudit);
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -26,22 +33,25 @@ export function AppLayout() {
         Skip to content
       </a>
       <header className="border-border bg-surface sticky top-0 z-20 border-b">
-        <div className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-4 sm:gap-4 sm:px-6">
-          <Link to="/" className="flex items-center gap-2 rounded-md font-semibold">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-2 gap-y-1 px-4 py-2 sm:h-14 sm:flex-nowrap sm:gap-4 sm:px-6 sm:py-0">
+          <Link to="/" className="mr-auto flex items-center gap-2 rounded-md font-semibold sm:mr-0">
             <img src="/favicon.svg" alt="" width={28} height={28} />
             <span className="hidden sm:inline">Approval Workflow Studio</span>
             <span className="sm:hidden">Studio</span>
           </Link>
-          <nav aria-label="Main" className="flex-1">
+          <nav
+            aria-label="Main"
+            className="order-last -mx-1 w-full overflow-x-auto px-1 sm:order-none sm:mx-0 sm:w-auto sm:flex-1 sm:px-0"
+          >
             <ul className="flex gap-1">
-              {NAV_ITEMS.map(({ to, label, icon: Icon, end }) => (
+              {navItems.map(({ to, label, icon: Icon, end }) => (
                 <li key={to}>
                   <NavLink
                     to={to}
                     end={end}
                     className={({ isActive }) =>
                       cn(
-                        'flex items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium sm:px-3',
+                        'flex items-center gap-2 rounded-md px-2.5 py-2 text-sm font-medium whitespace-nowrap sm:px-3',
                         isActive
                           ? 'bg-accent-soft text-accent-strong'
                           : 'text-ink-muted hover:bg-surface-muted hover:text-ink',

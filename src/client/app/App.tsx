@@ -4,7 +4,9 @@ import { createBrowserRouter, RouterProvider, type RouteObject } from 'react-rou
 import { DocumentListPage } from '@client/features/documents/DocumentListPage';
 import { DocumentPage } from '@client/features/documents/DocumentPage';
 import { EditDocumentPage, NewDocumentPage } from '@client/features/documents/DocumentFormPage';
+import { AuditPage } from '@client/features/audit/AuditPage';
 import { InboxPage } from '@client/features/inbox/InboxPage';
+import { PeoplePage } from '@client/features/people/PeoplePage';
 import { SessionProvider } from '@client/session/SessionProvider';
 import { AnnouncerProvider } from './announcer';
 import { AppLayout } from './AppLayout';
@@ -24,6 +26,8 @@ const routes: RouteObject[] = [
       { path: 'documents/new', Component: NewDocumentPage },
       { path: 'documents/:id', Component: DocumentPage },
       { path: 'documents/:id/edit', Component: EditDocumentPage },
+      { path: 'people', Component: PeoplePage },
+      { path: 'audit', Component: AuditPage },
       { path: '*', Component: NotFoundPage },
     ],
   },

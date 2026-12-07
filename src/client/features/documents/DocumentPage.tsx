@@ -1,10 +1,10 @@
 import { Link, useParams } from 'react-router';
-import { can } from '@shared/domain/policy';
+import { can, decideCapability } from '@shared/domain/policy';
 import { Avatar } from '@client/components/Avatar';
 import { PageHeader } from '@client/components/PageHeader';
 import { Badge, StatusBadge } from '@client/components/ui/Badge';
 import { buttonClasses } from '@client/components/ui/buttonClasses';
-import { ArrowLeftIcon, PencilIcon } from '@client/components/ui/icons';
+import { ArrowLeftIcon, PencilIcon, ShieldIcon } from '@client/components/ui/icons';
 import { ErrorState, LoadingState } from '@client/components/ui/states';
 import { ApiError } from '@client/lib/api';
 import { formatDateTime } from '@client/lib/format';
@@ -61,12 +61,23 @@ export function DocumentPage() {
         }
         description={document.summary || undefined}
         actions={
-          can(currentUser, 'edit', document) && (
-            <Link to={`/documents/${document.id}/edit`} className={buttonClasses('secondary')}>
-              <PencilIcon />
-              Edit
-            </Link>
-          )
+          <>
+            {decideCapability(currentUser, 'view_audit_log').allowed && (
+              <Link
+                to={`/audit?documentId=${encodeURIComponent(document.id)}`}
+                className={buttonClasses('ghost')}
+              >
+                <ShieldIcon />
+                View in audit log
+              </Link>
+            )}
+            {can(currentUser, 'edit', document) && (
+              <Link to={`/documents/${document.id}/edit`} className={buttonClasses('secondary')}>
+                <PencilIcon />
+                Edit
+              </Link>
+            )}
+          </>
         }
       />
       <WorkflowPanel document={document} />

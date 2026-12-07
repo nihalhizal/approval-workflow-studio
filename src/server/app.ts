@@ -14,6 +14,8 @@ import {
   type AuditVerifyResponse,
   type CommentListResponse,
   type CommentResponse,
+  type UserListResponse,
+  type UserResponse,
   type DocumentResponse,
   type HealthResponse,
   type RevisionListResponse,
@@ -124,7 +126,7 @@ export function createApp({
   app.get(API_ROUTES.users, async (c) => {
     const actor = await currentUser(c);
     if (actor instanceof Response) return actor;
-    return c.json({ items: await c.var.workspace.service.listUsers() });
+    return c.json<UserListResponse>({ items: await c.var.workspace.service.listUsers() });
   });
 
   app.patch('/api/users/:id/roles', async (c) => {
@@ -133,7 +135,7 @@ export function createApp({
     const body = await readBody(c, roleChangeSchema);
     if (body instanceof Response) return body;
     const result = await c.var.workspace.service.changeRoles(actor, c.req.param('id'), body.roles);
-    return respond(c, result, (user) => ({ user }), 'User');
+    return respond(c, result, (user): UserResponse => ({ user }), 'User');
   });
 
   // ── Documents ──────────────────────────────────────────────────────────

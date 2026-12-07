@@ -10,14 +10,10 @@ import {
   type DocumentListQuery,
 } from '@shared/queries';
 import { PageHeader } from '@client/components/PageHeader';
+import { Pagination } from '@client/components/Pagination';
 import { buttonClasses } from '@client/components/ui/buttonClasses';
 import { fieldClasses, labelClasses } from '@client/components/ui/fieldClasses';
-import {
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  PlusIcon,
-  SearchIcon,
-} from '@client/components/ui/icons';
+import { PlusIcon, SearchIcon } from '@client/components/ui/icons';
 import { EmptyState, ErrorState, LoadingState } from '@client/components/ui/states';
 import { cn } from '@client/lib/cn';
 import { CATEGORY_LABELS, SORT_LABELS, STATUS_META } from '@client/lib/labels';
@@ -223,64 +219,14 @@ function Results({
         </ul>
       )}
 
-      {pageCount > 1 && items.length > 0 && (
-        <nav aria-label="Pagination" className="mt-6 flex items-center justify-between gap-4">
-          <PageLink query={query} page={page - 1} disabled={page <= 1} direction="previous" />
-          <span className="text-ink-muted text-sm tabular-nums">
-            Page {page} of {pageCount}
-          </span>
-          <PageLink query={query} page={page + 1} disabled={page >= pageCount} direction="next" />
-        </nav>
+      {items.length > 0 && (
+        <Pagination
+          page={page}
+          pageCount={pageCount}
+          hrefFor={(target) => toSearch({ ...query, page: target })}
+        />
       )}
     </div>
-  );
-}
-
-function PageLink({
-  query,
-  page,
-  disabled,
-  direction,
-}: {
-  query: DocumentListQuery;
-  page: number;
-  disabled: boolean;
-  direction: 'previous' | 'next';
-}) {
-  const content =
-    direction === 'previous' ? (
-      <>
-        <ChevronLeftIcon />
-        Previous
-      </>
-    ) : (
-      <>
-        Next
-        <ChevronRightIcon />
-      </>
-    );
-  if (disabled) {
-    // Not a link: there is nowhere to go. Kept in place so the layout does not jump.
-    return (
-      <span
-        aria-hidden="true"
-        className={cn(
-          buttonClasses('secondary', 'sm'),
-          'text-ink-muted bg-surface-muted border-border hover:bg-surface-muted',
-        )}
-      >
-        {content}
-      </span>
-    );
-  }
-  return (
-    <Link
-      to={toSearch({ ...query, page })}
-      className={buttonClasses('secondary', 'sm')}
-      aria-label={`${direction === 'previous' ? 'Previous' : 'Next'} page, page ${page}`}
-    >
-      {content}
-    </Link>
   );
 }
 
