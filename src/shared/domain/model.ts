@@ -109,6 +109,19 @@ export function getTransition(action: TransitionAction): TransitionDefinition {
   return TRANSITIONS[action];
 }
 
+/**
+ * Transitions that represent work someone is waiting for. Withdrawing and
+ * archiving are available but nobody waits on them, so they do not put a
+ * document in anyone's inbox.
+ */
+export const TASK_ACTIONS: readonly TransitionAction[] = [
+  'submit',
+  'request_changes',
+  'approve',
+  'resubmit',
+  'publish',
+];
+
 /** Transitions that leave the given status, in table order. */
 export function transitionsFrom(status: DocumentStatus): TransitionAction[] {
   return TRANSITION_ACTIONS.filter((action) => getTransition(action).from.includes(status));

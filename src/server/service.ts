@@ -20,11 +20,11 @@ import {
 import {
   DOCUMENT_STATUSES,
   isTransitionAction,
-  transitionsFrom,
   type DocumentStatus,
   type Role,
 } from '../shared/domain/model.ts';
 import {
+  availableTasks,
   can,
   decide,
   decideCapability,
@@ -130,7 +130,7 @@ export class WorkflowService {
       (doc) =>
         (query.category === null || doc.category === query.category) &&
         (!query.mine || doc.authorId === actor.id) &&
-        (!query.actionable || transitionsFrom(doc.status).some((a) => can(actor, a, doc))) &&
+        (!query.actionable || availableTasks(actor, doc).length > 0) &&
         (search === '' || matchesSearch(doc, search)),
     );
 

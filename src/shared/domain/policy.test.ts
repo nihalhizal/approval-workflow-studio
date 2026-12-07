@@ -9,6 +9,7 @@ import {
   type WorkflowDocument,
 } from './model.ts';
 import {
+  availableTasks,
   decide,
   decideCapability,
   describeDenial,
@@ -137,6 +138,20 @@ describe('decideCapability', () => {
     ['view_audit_log', 'ownerAuthor', false],
   ] as const)('%s for %s → %s', (capability, actor, allowed) => {
     expect(decideCapability(ACTORS[actor], capability).allowed).toBe(allowed);
+  });
+});
+
+describe('availableTasks', () => {
+  it('lists work someone is waiting for, not withdrawing or archiving', () => {
+    expect(availableTasks(ACTORS.ownerAuthor, doc('draft'))).toEqual(['submit']);
+    expect(availableTasks(ACTORS.ownerAuthor, doc('in_review'))).toEqual([]);
+    expect(availableTasks(ACTORS.reviewer, doc('in_review'))).toEqual([
+      'request_changes',
+      'approve',
+    ]);
+    expect(availableTasks(ACTORS.publisher, doc('approved'))).toEqual(['publish']);
+    expect(availableTasks(ACTORS.admin, doc('published'))).toEqual([]);
+    expect(availableTasks(ACTORS.ownerAllRoles, doc('in_review'))).toEqual([]);
   });
 });
 

@@ -9,6 +9,17 @@ TypeScript and Hono for the fictional company **Kestrel Works**; all data is syn
 
 ## What works today
 
+- **Inbox** for the persona you act as: documents waiting for _your_ action (the task depends on
+  your roles and the workflow rules, oldest first), your documents that are with others, and
+  status counts for everything you can see
+- **Document view** (read-only for now) with status, author, revision and tags; someone else's
+  draft shows "not found", exactly as the API answers
+- **Demo persona switcher**: act as any of the 8 synthetic people; the choice survives a reload
+- **Reset demo data** from the footer, after a confirmation dialog
+- Shared loading, empty and error states (retry only when retrying can help), an error
+  boundary per page, and a 404 page
+- Accessibility: skip link, landmarks, focus moved to the page heading after navigation,
+  screen reader announcements for persona switches and resets, focus returned after dialogs
 - **Workflow domain** in plain TypeScript (`src/shared/domain`), shared by client and server —
   see [Workflow and permissions](#workflow-and-permissions)
 - **REST API** for documents, workflow transitions, revisions, comments, role management and the
@@ -115,14 +126,15 @@ this API does not answer.
 
 | Area     | Choice                                                            |
 | -------- | ----------------------------------------------------------------- |
-| Frontend | React 19, TypeScript, Vite, TanStack Query, Tailwind CSS 4        |
+| Frontend | React 19, TypeScript, Vite, React Router, TanStack Query          |
+| UI       | Tailwind CSS 4, Radix primitives (dialog, dropdown menu)          |
 | API      | Hono on Node.js, contract types shared with the client            |
 | Testing  | Vitest, React Testing Library, Playwright, axe-core               |
 | Quality  | ESLint (strict type-checked + jsx-a11y), Prettier, GitHub Actions |
 
 ## Getting started
 
-Requires Node.js 22.12 or newer (the repo pins 24 in `.nvmrc`).
+Requires Node.js 22.22 or newer (the repo pins 24 in `.nvmrc`).
 
 ```bash
 nvm use
@@ -150,8 +162,13 @@ Before the first end-to-end run, install the browser: `npx playwright install ch
 src/
   shared/   API contract and workflow domain (domain/), used by client and server
   server/   Hono API, service layer, repository, workspaces, seed data
-  client/   React app
-  test/     test setup
+  client/
+    app/        shell: routing, layout, persona switcher, error boundary, announcer
+    session/    demo workspace session and the current persona
+    features/   inbox/, documents/ — pages, components and their queries
+    components/ shared UI (buttons, badges, dialog, loading / empty / error states)
+    lib/        fetch client, labels, formatting
+  test/     test setup; client tests call the real API in-process (no hand-written mocks)
 e2e/        Playwright tests
 ```
 
@@ -169,7 +186,7 @@ e2e/        Playwright tests
 
 1. ~~Domain core: workflow state machine, role policy with separation of duties, hash-chained audit log~~ ✓
 2. ~~API: documents, transitions with optimistic concurrency, comments, synthetic seed data~~ ✓
-3. App shell: routing, demo persona switcher, shared loading / empty / error states
+3. ~~App shell: routing, demo persona switcher, shared loading / empty / error states~~ ✓
 4. Document list and editor
 5. Document detail: actions, comments, revision diff, timeline
 6. Audit log with integrity check and CSV export; role management and permission matrix

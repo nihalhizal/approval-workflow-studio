@@ -6,8 +6,10 @@
  */
 import {
   EDITABLE_STATUSES,
+  TASK_ACTIONS,
   getTransition,
   isTransitionAction,
+  transitionsFrom,
   type Actor,
   type ActorRule,
   type Role,
@@ -109,6 +111,13 @@ export function decide(actor: Actor, action: DocumentAction, document: WorkflowD
 
 export function can(actor: Actor, action: DocumentAction, document: WorkflowDocument): boolean {
   return decide(actor, action, document).allowed;
+}
+
+/** The workflow tasks waiting for `actor` on `document` (see `TASK_ACTIONS`). */
+export function availableTasks(actor: Actor, document: WorkflowDocument): TransitionAction[] {
+  return transitionsFrom(document.status).filter(
+    (action) => TASK_ACTIONS.includes(action) && can(actor, action, document),
+  );
 }
 
 function checkActorRule(rule: ActorRule, actor: Actor, document: WorkflowDocument): Decision {
