@@ -11,7 +11,10 @@ import { formatDateTime } from '@client/lib/format';
 import { CATEGORY_LABELS } from '@client/lib/labels';
 import { useSession } from '@client/session/session';
 import { useDocument } from './api';
+import { ActivityFeed } from './ActivityFeed';
 import { DocumentNotFound } from './DocumentNotFound';
+import { RevisionCompare } from './RevisionCompare';
+import { WorkflowPanel } from './WorkflowPanel';
 
 export function DocumentPage() {
   const { id = '' } = useParams();
@@ -66,6 +69,7 @@ export function DocumentPage() {
           )
         }
       />
+      <WorkflowPanel document={document} />
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_16rem]">
         <div className="border-border bg-surface rounded-lg border p-5 sm:p-8">
           <div className="max-w-prose space-y-4 leading-relaxed">
@@ -121,6 +125,8 @@ export function DocumentPage() {
           </dl>
         </aside>
       </div>
+      <RevisionCompare documentId={document.id} />
+      <ActivityFeed document={document} />
     </article>
   );
 }

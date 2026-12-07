@@ -1,12 +1,12 @@
 import * as Dialog from '@radix-ui/react-dialog';
-import { useRef, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Button } from './Button';
+import { useDialogFocusReturn } from './dialogFocus';
 
 /**
  * A modal confirmation. Radix handles focus trapping, Escape and hiding the
- * rest of the page from assistive technology. The dialog is controlled (no
- * Radix Trigger), so it remembers what had focus when it opened and returns
- * focus there on close.
+ * rest of the page from assistive technology; `useDialogFocusReturn` puts
+ * focus back where it was.
  */
 export function ConfirmDialog({
   open,
@@ -31,28 +31,14 @@ export function ConfirmDialog({
   error?: ReactNode;
   onConfirm: () => void;
 }) {
-  const returnFocusRef = useRef<HTMLElement | null>(null);
+  const focusReturn = useDialogFocusReturn();
 
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-slate-950/40" />
         <Dialog.Content
-          onOpenAutoFocus={() => {
-            // Runs before focus moves into the dialog, so this is the opener.
-            const active = document.activeElement;
-            returnFocusRef.current = active instanceof HTMLElement ? active : null;
-          }}
-          onCloseAutoFocus={(event) => {
-            // Radix would focus its Trigger, which this dialog does not use.
-            event.preventDefault();
-            const opener = returnFocusRef.current;
-            returnFocusRef.current = null;
-            // If closing led somewhere else (a navigation focused the new page), leave focus there.
-            const active = document.activeElement;
-            const focusMoved = active !== null && active !== document.body;
-            if (!focusMoved && opener?.isConnected) opener.focus();
-          }}
+          {...focusReturn}
           className="bg-surface fixed top-1/2 left-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-xl p-6 shadow-xl"
         >
           <Dialog.Title className="text-lg font-semibold">{title}</Dialog.Title>

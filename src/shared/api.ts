@@ -81,6 +81,10 @@ export interface CommentListResponse {
   items: Comment[];
 }
 
+export interface CommentResponse {
+  comment: Comment;
+}
+
 export interface ActivityResponse {
   items: AuditEvent[];
 }

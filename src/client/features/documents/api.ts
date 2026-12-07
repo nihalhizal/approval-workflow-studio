@@ -1,5 +1,14 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { API_ROUTES, type DocumentListResponse, type DocumentResponse } from '@shared/api';
+import {
+  API_ROUTES,
+  type ActivityResponse,
+  type CommentListResponse,
+  type CommentResponse,
+  type DocumentListResponse,
+  type DocumentResponse,
+  type RevisionListResponse,
+} from '@shared/api';
+import type { TransitionAction } from '@shared/domain/model';
 import type { DocumentContentInput } from '@shared/documents';
 import { documentListSearchParams, type DocumentListQuery } from '@shared/queries';
 import { useApi } from '@client/session/session';
@@ -59,5 +68,65 @@ export function useUpdateDocument(id: string) {
     mutationFn: (input: DocumentContentInput & { expectedVersion: number }) =>
       api.request<DocumentResponse>(API_ROUTES.document(id), { method: 'PUT', body: input }),
     onSuccess: store,
+  });
+}
+
+export function useRevisions(id: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: api.key('documents', 'revisions', id),
+    queryFn: ({ signal }) =>
+      api.request<RevisionListResponse>(API_ROUTES.revisions(id), { signal }),
+  });
+}
+
+export function useComments(id: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: api.key('documents', 'comments', id),
+    queryFn: ({ signal }) => api.request<CommentListResponse>(API_ROUTES.comments(id), { signal }),
+  });
+}
+
+export function useActivity(id: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: api.key('documents', 'activity', id),
+    queryFn: ({ signal }) => api.request<ActivityResponse>(API_ROUTES.activity(id), { signal }),
+  });
+}
+
+/** Everything about documents may change after a workflow step or a comment. */
+export function useRefreshDocuments() {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  return () => queryClient.invalidateQueries({ queryKey: api.key('documents') });
+}
+
+export function useTransition(id: string) {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  const refresh = useRefreshDocuments();
+  return useMutation({
+    mutationFn: (request: {
+      action: TransitionAction;
+      expectedVersion: number;
+      comment?: string;
+    }) =>
+      api.request<DocumentResponse>(API_ROUTES.transitions(id), { method: 'POST', body: request }),
+    onSuccess: async ({ document }) => {
+      queryClient.setQueryData(api.key('documents', 'detail', id), { document });
+      await refresh();
+    },
+  });
+}
+
+export function useAddComment(id: string) {
+  const api = useApi();
+  const refresh = useRefreshDocuments();
+  return useMutation({
+    mutationFn: (body: string) =>
+      api.request<CommentResponse>(API_ROUTES.comments(id), { method: 'POST', body: { body } }),
+    onSuccess: refresh,
   });
 }

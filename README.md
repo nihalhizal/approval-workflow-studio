@@ -22,6 +22,14 @@ TypeScript and Hono for the fictional company **Kestrel Works**; all data is syn
   silently. You choose to save over their change or to discard yours and load the latest
 - **Unsaved changes are protected**: leaving the editor asks first (in-app links and the
   browser's close or reload)
+- **Workflow actions on the document page**: the steps the current persona may take appear as
+  buttons; the others are listed with the policy's reason (for example, an author who is also
+  a reviewer is told they cannot approve their own document). Each step opens a dialog with
+  an optional or required comment
+- **Activity**: creation, saved revisions, workflow steps with their comments and the
+  discussion, in one chronological feed read from the audit log, with a comment box
+- **Revision comparison**: pick any two revisions and see what changed, field by field, with a
+  word-level diff that uses strike-through and underline, not colour alone
 - **Document view** with status, author, revision and tags; someone else's draft shows "not
   found", exactly as the API answers
 - **Demo persona switcher**: act as any of the 8 synthetic people; the choice survives a reload
@@ -53,8 +61,18 @@ TypeScript and Hono for the fictional company **Kestrel Works**; all data is syn
 - **One validation schema** (`shared/documents.ts`) checks the form before sending and the API
   on arrival, with messages written for people. The server's field errors map onto the same
   fields, so both paths look the same.
-- **Optimistic concurrency in the UI**: every edit sends the version it started from. A
-  `409 VERSION_CONFLICT` keeps the user's input and offers an explicit choice.
+- **Optimistic concurrency in the UI**: every edit and workflow step sends the version it
+  started from. A `409 VERSION_CONFLICT` keeps the user's input and offers an explicit choice
+  (editor) or shows the latest version before anything else happens (workflow step).
+- **The UI asks the same policy as the server** (`decide()` from `shared/domain/policy.ts`) to
+  choose which buttons to show and to explain the rest. The server still checks every request;
+  hiding a button is never the guard.
+- **Word diff without a dependency** (`client/lib/diff.ts`): Myers' O(ND) algorithm on word,
+  whitespace and punctuation tokens. It is fast for similar revisions and falls back to
+  "removed all / added all" past 1,000 edits instead of spending time and memory on a diff
+  nobody could read. Tested with property-style checks that both texts are reconstructed.
+- **Focus after dialogs**: focus returns to the button that opened a dialog; if that button no
+  longer exists because the action changed the page, it goes to the page heading.
 - **Data router** (`createBrowserRouter`) for `useBlocker`, which only works there. Data loading
   stays in TanStack Query; there are no route loaders.
 - **Cache per persona**: query keys start with the user id, so switching persona never shows
@@ -217,7 +235,7 @@ e2e/        Playwright tests
 2. ~~API: documents, transitions with optimistic concurrency, comments, synthetic seed data~~ ✓
 3. ~~App shell: routing, demo persona switcher, shared loading / empty / error states~~ ✓
 4. ~~Document list and editor~~ ✓
-5. Document detail: actions, comments, revision diff, timeline
+5. ~~Document detail: actions, comments, revision diff, timeline~~ ✓
 6. Audit log with integrity check and CSV export; role management and permission matrix
 7. Full end-to-end role flows, accessibility and mobile checks
 8. Deployment, screenshots and final documentation

@@ -13,6 +13,7 @@ import {
   type AuditListResponse,
   type AuditVerifyResponse,
   type CommentListResponse,
+  type CommentResponse,
   type DocumentResponse,
   type HealthResponse,
   type RevisionListResponse,
@@ -205,7 +206,7 @@ export function createApp({
     const body = await readBody(c, commentSchema);
     if (body instanceof Response) return body;
     const result = await c.var.workspace.service.addComment(actor, c.req.param('id'), body.body);
-    return respond(c, result, (comment) => ({ comment }), 'Document', 201);
+    return respond(c, result, (comment): CommentResponse => ({ comment }), 'Document', 201);
   });
 
   app.get('/api/documents/:id/activity', async (c) => {
