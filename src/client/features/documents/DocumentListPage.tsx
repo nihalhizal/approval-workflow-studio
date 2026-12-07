@@ -250,7 +250,10 @@ function StatusFilter({
   ];
 
   return (
-    <nav aria-label="Filter by status" className="-mx-4 mb-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+    <nav
+      aria-label="Filter by status"
+      className="relative -mx-4 mb-4 overflow-x-auto px-4 sm:mx-0 sm:px-0"
+    >
       <ul className="flex gap-1.5">
         {options.map(({ status, label, count }) => {
           const active = status === null ? query.statuses.length === 0 : selected === status;

@@ -229,7 +229,7 @@ function PermissionMatrix() {
         aria-label="Permissions by role"
         // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- scrollable region must be reachable by keyboard (WCAG 2.1.1)
         tabIndex={0}
-        className="border-border bg-surface overflow-x-auto rounded-lg border"
+        className="border-border bg-surface relative overflow-x-auto rounded-lg border"
       >
         <table className="w-full min-w-[40rem] text-left text-sm">
           <caption className="sr-only">Permissions by role</caption>

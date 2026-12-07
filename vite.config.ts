@@ -11,10 +11,16 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react(), tailwindcss()],
     resolve: {
-      alias: {
-        '@client': fromRoot('./src/client'),
-        '@shared': fromRoot('./src/shared'),
-      },
+      alias: [
+        { find: '@client', replacement: fromRoot('./src/client') },
+        { find: '@shared', replacement: fromRoot('./src/shared') },
+        // Radix's scroll lock injects a <style> element, which the strict CSP
+        // blocks. This replacement applies the same CSS through the CSSOM.
+        {
+          find: /^react-style-singleton$/,
+          replacement: fromRoot('./src/client/lib/styleSingleton.ts'),
+        },
+      ],
     },
     build: {
       // License notices of the bundled dependencies, served next to the app.

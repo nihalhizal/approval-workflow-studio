@@ -41,7 +41,7 @@ export function AppLayout() {
           </Link>
           <nav
             aria-label="Main"
-            className="order-last -mx-1 w-full overflow-x-auto px-1 sm:order-none sm:mx-0 sm:w-auto sm:flex-1 sm:px-0"
+            className="relative order-last -mx-1 w-full overflow-x-auto px-1 sm:order-none sm:mx-0 sm:w-auto sm:flex-1 sm:px-0"
           >
             <ul className="flex gap-1">
               {navItems.map(({ to, label, icon: Icon, end }) => (

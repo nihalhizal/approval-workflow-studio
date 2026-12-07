@@ -17,7 +17,7 @@ import { ApiError, errorMessage } from '@client/lib/api';
 import { cn } from '@client/lib/cn';
 import { STATUS_NEXT_STEP, TRANSITION_COPY, actionLabel } from '@client/lib/labels';
 import { useSession } from '@client/session/session';
-import { useRefreshDocuments, useTransition } from './api';
+import { useRefreshPersonaData, useTransition } from './api';
 
 /**
  * The workflow steps possible from the document's status: the ones this
@@ -128,7 +128,7 @@ function TransitionForm({
   const required = definition.comment === 'required';
   const copy = TRANSITION_COPY[action];
   const transition = useTransition(document.id);
-  const refresh = useRefreshDocuments();
+  const refresh = useRefreshPersonaData();
   const announce = useAnnounce();
   const [comment, setComment] = useState('');
   const [commentError, setCommentError] = useState<string | null>(null);

@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { API_ROUTES, USER_HEADER } from '@shared/api';
 import { PERSONA_STORAGE_KEY } from '@client/session/session';
-import { findPageHeading, renderApp } from '../../../test/renderApp';
+import { findPageHeading, renderApp, switchPersona } from '../../../test/renderApp';
 import { installTestApi } from '../../../test/testApi';
 
 const workflow = () => screen.getByRole('region', { name: 'Next step' });
@@ -139,6 +139,28 @@ describe('workflow actions', () => {
     api.failWith(500);
     await user.click(within(dialog).getByRole('button', { name: 'Submit for review' }));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('Something went wrong.');
+  });
+  it('shows what others did when switching back to a persona seen before', async () => {
+    installTestApi();
+    const { user } = renderApp('/documents/doc-0011');
+    await findPageHeading('Office Visitor Procedure');
+    // Ada's view of the document is now cached.
+    expect(within(activity()).queryByText('Add the after-hours rule.')).toBeNull();
+
+    await switchPersona(user, 'Sofia Marín');
+    await user.click(await within(workflow()).findByRole('button', { name: 'Request changes' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Request changes' });
+    await user.type(within(dialog).getByRole('textbox'), 'Add the after-hours rule.');
+    await user.click(within(dialog).getByRole('button', { name: 'Request changes' }));
+    await waitFor(() => {
+      expect(announcer()).toHaveTextContent('Changes requested.');
+    });
+
+    await switchPersona(user, 'Ada Okafor');
+    expect(await within(activity()).findByText('Add the after-hours rule.')).toBeInTheDocument();
+    expect(
+      await within(workflow()).findByRole('button', { name: 'Resubmit for review' }),
+    ).toBeInTheDocument();
   });
 });
 

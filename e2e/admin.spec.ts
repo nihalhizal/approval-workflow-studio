@@ -1,10 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import { actAs, expect, test } from './fixtures';
 import { expectNoAxeViolations } from './axe';
-
-async function actAs(page: Page, name: string) {
-  await page.getByRole('button', { name: /switch demo user/i }).click();
-  await page.getByRole('menuitemradio', { name: new RegExp(name) }).click();
-}
 
 test('an admin verifies the audit log and exports it', async ({ page }) => {
   await page.goto('/');

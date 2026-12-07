@@ -63,8 +63,9 @@ TypeScript and Hono for the fictional company **Kestrel Works**; all data is syn
 - `GET /api/health` and JSON error responses for unknown API routes (never the HTML shell)
 - Security headers (strict Content Security Policy, `nosniff`, frame denial) on every response
 - Typed fetch client that turns network, HTTP and parse failures into one `ApiError` type
-- Unit tests (Vitest + React Testing Library), end-to-end and accessibility tests
-  (Playwright + axe) on desktop and mobile viewports, and CI on GitHub Actions
+- Unit and integration tests (Vitest + React Testing Library against the real API in-process),
+  end-to-end tests (Playwright) on desktop and mobile viewports, and CI on GitHub Actions — see
+  [Testing](#testing)
 
 ## Frontend decisions
 
@@ -105,6 +106,19 @@ TypeScript and Hono for the fictional company **Kestrel Works**; all data is syn
 - **Wide tables scroll inside a labelled, focusable region**, so keyboard users can scroll
   them and the page itself never scrolls sideways on a phone. On small screens the main
   navigation moves to its own scrollable row.
+- **A strict CSP without exceptions.** Radix dialogs lock page scrolling with a `<style>`
+  element, which `style-src 'self'` blocks — the lock silently failed. Instead of allowing
+  inline styles, Vite aliases that small dependency (`react-style-singleton`) to a
+  replacement with the same API (`client/lib/styleSingleton.ts`) that applies the CSS through
+  a constructable stylesheet, which CSP does not restrict.
+- **Persona switches and writes never show stale data.** Each persona caches its own data; on
+  a switch, what that persona cached earlier is shown at once but refetched, because someone
+  else may have acted meanwhile. After a write, all of the persona's cached data is marked
+  stale (lists, inbox, revisions, activity and audit log can all change with one step). The
+  tests use the app's real cache settings, which is how both problems were found.
+- **Scroll containers contain their screen-reader text.** Visually hidden text is absolutely
+  positioned; inside a horizontally scrolling element that is not positioned itself, it
+  escapes and widens the page. Every scroll container is `relative`.
 - **Vendor chunks**: React, React Router and other libraries are built into separate files so
   that a change to app code does not invalidate the browser's cached copy of the libraries.
 
@@ -216,6 +230,33 @@ npm install
 npm run dev        # web on http://localhost:5174, API on http://localhost:8788
 ```
 
+## Testing
+
+The end-to-end suite runs the production build against the real server, on a desktop and a
+phone-sized (Pixel 7) Chromium.
+
+- **Role flows** (`e2e/roles.spec.ts`, `workflow.spec.ts`, `admin.spec.ts`): every workflow
+  step, each taken by the persona whose role allows it — submit, request changes (the
+  comment is required), edit, resubmit, approve, publish, archive, withdraw — and the audit
+  log records each one in order. Also what stops everyone else: an author-reviewer cannot
+  approve their own document in the UI _and_ gets `403` from the API; a person without roles
+  can read but not act, even by typing addresses; a step taken in an out-of-date tab is
+  stopped with a version conflict instead of being applied.
+- **Accessibility** (`e2e/accessibility.spec.ts`): every page, as the persona who sees most of
+  it, is checked with axe against WCAG 2.2 A and AA (including the 24 × 24 px target size),
+  and for reflow: at 320 CSS pixels wide — a 1280 px window zoomed to 400 % — no page scrolls
+  sideways. Dialogs are checked open, and lock the page behind them.
+- **Keyboard** (`e2e/keyboard.spec.ts`): a whole task without a mouse (skip link, persona menu
+  with arrow keys, opening a task, a dialog that traps focus and returns it), and on every
+  page each Tab stop is checked for a visible focus indicator and for being on screen.
+- **No silent failures**: a shared fixture (`e2e/fixtures.ts`) fails any test whose page logs
+  an error, throws, or violates the Content Security Policy.
+- **The tests were checked against broken code**: removing the focus style, the CSP fix, the
+  role-change cache update or the persona-switch refresh each makes a test fail.
+
+Automated checks find many problems but not all. They do not replace testing with a screen
+reader (VoiceOver, NVDA) by a person, which has not been done for this project yet.
+
 ## Scripts
 
 | Command            | What it does                                                  |
@@ -243,7 +284,7 @@ src/
     components/ shared UI (buttons, badges, dialog, loading / empty / error states)
     lib/        fetch client, labels, formatting, word diff, CSV, permission matrix
   test/     test setup; client tests call the real API in-process (no hand-written mocks)
-e2e/        Playwright tests
+e2e/        Playwright tests: role flows, accessibility and reflow sweep, keyboard; shared fixture
 ```
 
 ## Known limitations
@@ -264,7 +305,7 @@ e2e/        Playwright tests
 4. ~~Document list and editor~~ ✓
 5. ~~Document detail: actions, comments, revision diff, timeline~~ ✓
 6. ~~Audit log with integrity check and CSV export; role management and permission matrix~~ ✓
-7. Full end-to-end role flows, accessibility and mobile checks
+7. ~~Full end-to-end role flows, accessibility and mobile checks~~ ✓
 8. Deployment, screenshots and final documentation
 
 ## License

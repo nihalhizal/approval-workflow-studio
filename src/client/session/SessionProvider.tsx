@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState, type ReactNode } from 'react';
 import { API_ROUTES, type SessionResponse } from '@shared/api';
 import { ErrorState } from '@client/components/ui/states';
@@ -8,6 +8,7 @@ import {
   SessionContext,
   readStoredPersona,
   storePersona,
+  userQueryKey,
   type SessionValue,
 } from './session';
 
@@ -22,6 +23,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     staleTime: Infinity,
   });
   const [chosenId, setChosenId] = useState(readStoredPersona);
+  const queryClient = useQueryClient();
 
   const value = useMemo((): SessionValue | null => {
     const session = query.data;
@@ -38,11 +40,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       currentUser,
       usersById,
       switchUser: (id) => {
+        // While acting as someone else, the data may have changed: what this
+        // persona cached earlier is shown at once but refetched, never trusted.
+        void queryClient.invalidateQueries({ queryKey: userQueryKey(id), refetchType: 'none' });
         setChosenId(id);
         storePersona(id);
       },
     };
-  }, [query.data, chosenId]);
+  }, [query.data, chosenId, queryClient]);
 
   if (query.isError) {
     return (

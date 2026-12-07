@@ -40,14 +40,17 @@ export function useDocument(id: string) {
 
 /**
  * After a write, the saved document goes straight into the detail cache and
- * every list of this persona refetches (status, order and counts may change).
+ * everything else this persona has cached is marked stale: lists, inbox,
+ * revisions, activity and the audit log can all change with one write. Only
+ * what is on screen refetches now; the rest refetches when it is next shown.
  */
 function useStoreSavedDocument() {
   const api = useApi();
   const queryClient = useQueryClient();
+  const refresh = useRefreshPersonaData();
   return async ({ document }: DocumentResponse) => {
     queryClient.setQueryData(api.key('documents', 'detail', document.id), { document });
-    await queryClient.invalidateQueries({ queryKey: api.key('documents', 'list') });
+    await refresh();
   };
 }
 
@@ -97,16 +100,17 @@ export function useActivity(id: string) {
 }
 
 /** Everything about documents may change after a workflow step or a comment. */
-export function useRefreshDocuments() {
+/** Marks every query of the current persona stale (see `useStoreSavedDocument`). */
+export function useRefreshPersonaData() {
   const api = useApi();
   const queryClient = useQueryClient();
-  return () => queryClient.invalidateQueries({ queryKey: api.key('documents') });
+  return () => queryClient.invalidateQueries({ queryKey: api.key() });
 }
 
 export function useTransition(id: string) {
   const api = useApi();
   const queryClient = useQueryClient();
-  const refresh = useRefreshDocuments();
+  const refresh = useRefreshPersonaData();
   return useMutation({
     mutationFn: (request: {
       action: TransitionAction;
@@ -123,7 +127,7 @@ export function useTransition(id: string) {
 
 export function useAddComment(id: string) {
   const api = useApi();
-  const refresh = useRefreshDocuments();
+  const refresh = useRefreshPersonaData();
   return useMutation({
     mutationFn: (body: string) =>
       api.request<CommentResponse>(API_ROUTES.comments(id), { method: 'POST', body: { body } }),
