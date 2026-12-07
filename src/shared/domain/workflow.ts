@@ -13,7 +13,7 @@ import {
   type TransitionAction,
   type WorkflowDocument,
 } from './model.ts';
-import { decide, type DenialReason } from './policy.ts';
+import { decide, forbidden, type Forbidden } from './policy.ts';
 
 export type Result<T, E> =
   { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: E };
@@ -27,7 +27,7 @@ export interface TransitionRequest {
 
 export type TransitionError =
   | { readonly code: 'version_conflict'; readonly currentVersion: number }
-  | { readonly code: 'forbidden'; readonly reason: DenialReason }
+  | Forbidden
   | { readonly code: 'comment_required' };
 
 export interface TransitionOutcome<D extends WorkflowDocument> {
@@ -48,7 +48,7 @@ export function applyTransition<D extends WorkflowDocument>(
   }
 
   const decision = decide(actor, request.action, document);
-  if (!decision.allowed) return fail({ code: 'forbidden', reason: decision.reason });
+  if (!decision.allowed) return fail(forbidden(decision));
 
   const transition = getTransition(request.action);
   const comment = normalizeComment(request.comment);

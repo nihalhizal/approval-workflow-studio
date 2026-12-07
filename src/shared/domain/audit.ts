@@ -42,6 +42,24 @@ export type AuditPayload =
 
 export type AuditEventType = AuditPayload['type'];
 
+// A record keyed by every type, so adding a payload type without listing it here fails to compile.
+const AUDIT_EVENT_TYPE_KEYS: Record<AuditEventType, true> = {
+  'document.created': true,
+  'document.updated': true,
+  'document.transitioned': true,
+  'comment.added': true,
+  'user.roles_changed': true,
+};
+export const AUDIT_EVENT_TYPES = Object.keys(AUDIT_EVENT_TYPE_KEYS) as [
+  AuditEventType,
+  ...AuditEventType[],
+];
+
+/** The document an event concerns, if any. */
+export function auditDocumentId(payload: AuditPayload): string | null {
+  return 'documentId' in payload ? payload.documentId : null;
+}
+
 export interface AuditEventInput {
   /** ISO-8601 timestamp. */
   readonly at: string;

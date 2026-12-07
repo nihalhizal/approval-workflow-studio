@@ -36,6 +36,21 @@ export type Decision =
   | { readonly allowed: true }
   | { readonly allowed: false; readonly reason: DenialReason; readonly requiredRole?: Role };
 
+export type Denial = Extract<Decision, { allowed: false }>;
+
+/** A refusal as an error value, keeping the reason and any missing role. */
+export interface Forbidden {
+  readonly code: 'forbidden';
+  readonly reason: DenialReason;
+  readonly requiredRole?: Role;
+}
+
+export function forbidden(denial: Denial): Forbidden {
+  return denial.requiredRole === undefined
+    ? { code: 'forbidden', reason: denial.reason }
+    : { code: 'forbidden', reason: denial.reason, requiredRole: denial.requiredRole };
+}
+
 const ALLOW: Decision = { allowed: true };
 const deny = (reason: DenialReason, requiredRole?: Role): Decision =>
   requiredRole === undefined

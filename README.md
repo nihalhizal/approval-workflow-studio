@@ -11,6 +11,11 @@ TypeScript and Hono for the fictional company **Kestrel Works**; all data is syn
 
 - **Workflow domain** in plain TypeScript (`src/shared/domain`), shared by client and server —
   see [Workflow and permissions](#workflow-and-permissions)
+- **REST API** for documents, workflow transitions, revisions, comments, role management and the
+  audit log — see [API](#api)
+- **Isolated demo workspaces**: every visitor gets their own seeded copy of the data
+- **Synthetic seed data**: 8 people and 14 documents in every workflow status, created by running
+  the real workflow, so the seeded audit chain is genuine and verifies
 - Project scaffold: React 19 + Vite frontend, Hono API server, shared TypeScript contract
 - `GET /api/health` and JSON error responses for unknown API routes (never the HTML shell)
 - Security headers (strict Content Security Policy, `nosniff`, frame denial) on every response
@@ -59,6 +64,53 @@ cannot lose the admin role.
 - **Tests**: every combination of 7 actor profiles × 10 actions × 6 statuses (420 cases) is
   checked against an explicit allow-list, plus lifecycle, conflict and tamper-detection tests.
 
+## API
+
+All routes are under `/api` and return JSON. Data routes need the demo user in the
+`X-Demo-User` header (see [Demo identity](#demo-identity)).
+
+| Method & path                                 | Purpose                                                                     |
+| --------------------------------------------- | --------------------------------------------------------------------------- |
+| `GET /session`                                | Workspace id, expiry, users and the default persona                         |
+| `POST /workspace/reset`                       | Restore the workspace to the seed data                                      |
+| `GET /documents`                              | Search, filter (`status`, `category`, `mine`, `actionable`), sort, paginate |
+| `POST /documents`                             | Create a draft                                                              |
+| `GET /documents/:id`                          | One document                                                                |
+| `PUT /documents/:id`                          | Edit content; needs `expectedVersion`; stores a revision                    |
+| `POST /documents/:id/transitions`             | `{ action, expectedVersion, comment? }`                                     |
+| `GET /documents/:id/revisions`                | Content history                                                             |
+| `GET, POST /documents/:id/comments`           | Discussion                                                                  |
+| `GET /documents/:id/activity`                 | The document's audit events                                                 |
+| `GET /users`, `PATCH /users/:id/roles`        | People; admins change roles                                                 |
+| `GET /audit`, `/audit/chain`, `/audit/verify` | Audit log (admins): filtered pages, full chain, server-side check           |
+
+Errors share one shape — `{ error: { code, message, … } }` — with field-level `issues` for
+`400 VALIDATION_FAILED`, `reason` and `requiredRole` for `403 FORBIDDEN`, and `currentVersion`
+for `409 VERSION_CONFLICT`. Other codes: `401`, `404`, `413`, `415`, `422` (`COMMENT_REQUIRED`,
+`LAST_ADMIN`, `LIMIT_REACHED`), `500` without internal details.
+
+**Design decisions**
+
+- **Service layer** (`server/service.ts`) runs each use case — policy check, state change,
+  revision, audit event — in one storage transaction: all of it is stored or none of it.
+- **Repository interface** (`server/repository/types.ts`) is asynchronous so a database fits the
+  same shape. The in-memory implementation works on a copy and swaps it in on success, and runs
+  transactions one at a time so the audit chain head cannot change mid-write.
+- **Invisible means not found**: someone else's draft answers `404`, not `403`, so the API does
+  not reveal that it exists.
+- **Workspaces** (`server/workspaces.ts`): a random id in an `HttpOnly`, `SameSite=Lax` cookie
+  selects the visitor's workspace. Unused workspaces expire after 24 hours; at most 500 are kept
+  in memory (least recently used dropped first); each holds at most 200 documents.
+
+### Demo identity
+
+There is no login. The app lets you switch between demo personas, and the client sends the
+chosen user id in `X-Demo-User`. The server takes roles from its own user store, never from the
+request, and enforces every permission — but anyone can pick any persona. This demonstrates
+authorization, not authentication. A custom header also keeps cross-site forms from making
+these requests: browsers send custom headers cross-origin only after a CORS preflight, which
+this API does not answer.
+
 ## Tech stack
 
 | Area     | Choice                                                            |
@@ -97,16 +149,26 @@ Before the first end-to-end run, install the browser: `npx playwright install ch
 ```
 src/
   shared/   API contract and workflow domain (domain/), used by client and server
-  server/   Hono API, Node entry, security headers
+  server/   Hono API, service layer, repository, workspaces, seed data
   client/   React app
   test/     test setup
 e2e/        Playwright tests
 ```
 
+## Known limitations
+
+- Workspaces live in the memory of one server process: they are lost on restart, and on a
+  serverless platform consecutive requests may reach different instances. Durable storage for
+  the deployed demo is planned for the deployment stage.
+- Document lists are filtered and sorted in memory. That suits the workspace cap of 200
+  documents; a database implementation would push this into queries.
+- Requests without a cookie create new workspaces, so a flood of them could push active
+  workspaces out of the 500-workspace cap. A production deployment would add rate limiting.
+
 ## Roadmap
 
 1. ~~Domain core: workflow state machine, role policy with separation of duties, hash-chained audit log~~ ✓
-2. API: documents, transitions with optimistic concurrency, comments, synthetic seed data
+2. ~~API: documents, transitions with optimistic concurrency, comments, synthetic seed data~~ ✓
 3. App shell: routing, demo persona switcher, shared loading / empty / error states
 4. Document list and editor
 5. Document detail: actions, comments, revision diff, timeline
