@@ -4,6 +4,18 @@ A document approval workflow — **draft → review → approve → publish** �
 permissions, separation of duties and a tamper-evident audit trail. Built with React,
 TypeScript and Hono for the fictional company **Kestrel Works**; all data is synthetic.
 
+**Live demo: https://approval-workflow-studio.vercel.app** — no sign-up; every visitor gets a
+private copy of the demo data.
+
+### Try it
+
+1. Switch the persona (top right) to **Sofia Marín** (Reviewer), open **Office Visitor
+   Procedure** from her inbox and choose **Request changes**: a comment is required.
+2. Switch to **Ada Okafor** (Author), open the same document from her inbox, edit it,
+   **Resubmit for review**, and compare the two revisions at the bottom of the page.
+3. Switch to **Elif Demir** (Admin), open **Audit log**, choose **Verify integrity**, then
+   **Tamper with a local copy** to see the hash chain catch a changed event.
+
 ![Inbox of a reviewer: documents waiting for their action, oldest first](docs/screenshots/inbox.png)
 
 | Workflow step with a required comment                                   | Revision comparison                                                             |
@@ -220,16 +232,17 @@ without internal details.
 
 The server picks its storage at start-up (`server/storage.ts`):
 
-- **Upstash Redis** over its REST API, when its connection is in the environment.
-- **Process memory** otherwise: local development, tests, and the live demo, which runs
-  without a database.
+- **Upstash Redis** over its REST API, when its connection is in the environment: the live
+  demo.
+- **Process memory** otherwise: local development and tests.
 
-On Vercel, memory has a cost. Workspaces live in the memory of the function instance that
-serves the request, so a workspace is lost when its instance stops (after a quiet period
-or a new deployment), and if Vercel runs several instances at once, a visitor's requests can
-reach one that does not have their workspace. Either way the visitor silently gets a fresh
-copy of the demo data. That is acceptable for a short demo and keeps it free of external
-services; connecting Redis removes both problems without code changes.
+Memory is not enough on Vercel, and this was measured on the live site before Redis was
+connected: with one visitor sending 6 requests at once, 5 times, only 9 of the 30 requests
+reached that visitor's workspace. Vercel had started more function instances, and the
+others answered from instances that did not hold it, so a step the visitor had just taken
+seemed to disappear. With Redis connected, the same test reached the same workspace 30 out
+of 30 times. Without a Redis connection the deployed function still starts, keeping
+workspaces in memory, and logs a warning.
 
 With Redis, each workspace is stored as **one JSON snapshot with a version token**
 (`server/repository/snapshot.ts`). A request loads the snapshot, runs the same service code
@@ -279,11 +292,10 @@ npm run dev        # web on http://localhost:5174, API on http://localhost:8788
 
 1. Import the GitHub repository as a new Vercel project. `vercel.json` sets the install and
    build commands; no framework preset is needed.
-2. Optional, for durable and shared workspaces: in the project's **Storage** tab, add
-   **Upstash for Redis** from the Vercel Marketplace and connect it to the project. This sets
-   `KV_REST_API_URL` and `KV_REST_API_TOKEN` (`UPSTASH_REDIS_REST_URL` and
-   `UPSTASH_REDIS_REST_TOKEN` work too). Without it the demo keeps workspaces in memory
-   (see [Storage](#storage)).
+2. In the project's **Storage** tab, add **Upstash for Redis** from the Vercel Marketplace
+   and connect it to the project (the free plan is enough). This sets `KV_REST_API_URL` and
+   `KV_REST_API_TOKEN` (`UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` work too).
+   Without it the demo runs but loses data between instances (see [Storage](#storage)).
 3. Deploy. `npm run build:vercel` builds the frontend and writes the
    [Build Output API](https://vercel.com/docs/build-output-api) layout to `.vercel/output`:
    static files with long-lived caching for hashed assets, and one Node.js function that
@@ -361,10 +373,6 @@ docs/       screenshots
 
 ## Known limitations
 
-- The live demo runs without a database: a workspace can be lost when the function
-  instance holding it stops, and is then replaced by fresh demo data (see
-  [Storage](#storage)). The Redis-backed storage is implemented and tested, but not used by
-  the live demo.
 - Each request reads and writes the whole workspace snapshot. Concurrent writes to one
   workspace are serialized by retries, which is fine for one visitor's demo data but would
   not scale to many people writing to the same workspace.
@@ -385,6 +393,11 @@ docs/       screenshots
 6. ~~Audit log with integrity check and CSV export; role management and permission matrix~~ ✓
 7. ~~Full end-to-end role flows, accessibility and mobile checks~~ ✓
 8. ~~Deployment, screenshots and final documentation~~ ✓
+
+## How this was built
+
+Built with AI-assisted development (Claude Code). I defined the scope and architecture,
+reviewed every change, and can walk through each design decision.
 
 ## License
 
