@@ -303,6 +303,11 @@ phone-sized (Pixel 7) Chromium.
 - **Keyboard** (`e2e/keyboard.spec.ts`): a whole task without a mouse (skip link, persona menu
   with arrow keys, opening a task, a dialog that traps focus and returns it), and on every
   page each Tab stop is checked for a visible focus indicator and for being on screen.
+- **Workspaces** (`e2e/workspaces.spec.ts`): a comment made in one browser is not seen in
+  another, and resetting the demo data removes it.
+- **Against a deployed site**: set `E2E_BASE_URL` to run any spec against that URL instead of
+  a local build, for example
+  `E2E_BASE_URL=https://example.vercel.app npx playwright test e2e/roles.spec.ts`.
 - **No silent failures**: a shared fixture (`e2e/fixtures.ts`) fails any test whose page logs
   an error, throws, or violates the Content Security Policy.
 - **The tests were checked against broken code**: removing the focus style, the CSP fix, the
