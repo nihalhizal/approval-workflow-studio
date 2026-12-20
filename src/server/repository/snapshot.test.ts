@@ -14,10 +14,11 @@ const HOUR = 60 * 60 * 1000;
 
 /**
  * What every `SnapshotStore` must do. Runs against the in-memory store always,
- * and against a real Upstash database when its connection is in the environment.
+ * and against a real Upstash database when its connection is in the environment
+ * (otherwise those tests are reported as skipped).
  */
-function contract(name: string, create: () => SnapshotStore) {
-  describe(`${name} (SnapshotStore contract)`, () => {
+function contract(name: string, create: () => SnapshotStore, skip = false) {
+  describe.skipIf(skip)(`${name} (SnapshotStore contract)`, () => {
     const id = () => `test-${crypto.randomUUID()}`;
     const data = (title: string) => ({ ...emptyData(), counters: { [title]: 1 } });
 
@@ -52,17 +53,16 @@ function contract(name: string, create: () => SnapshotStore) {
 
 contract('MemorySnapshotStore', () => new MemorySnapshotStore(HOUR));
 
+// Runs against a real database only when its REST URL and token are in the environment.
 const upstash = readUpstashConfig(process.env);
-if (upstash) {
-  contract(
-    'UpstashSnapshotStore',
-    () => new UpstashSnapshotStore(createUpstashClient(upstash), 60_000),
-  );
-} else {
-  describe.skip('UpstashSnapshotStore (set UPSTASH_REDIS_REST_URL and _TOKEN to run)', () => {
-    it('is skipped without a database');
-  });
-}
+contract(
+  'UpstashSnapshotStore',
+  () => {
+    if (!upstash) throw new Error('Upstash is not configured');
+    return new UpstashSnapshotStore(createUpstashClient(upstash), 60_000);
+  },
+  upstash === null,
+);
 
 describe('MemorySnapshotStore expiry', () => {
   it('forgets a snapshot not used within its lifetime, and each load extends it', async () => {
