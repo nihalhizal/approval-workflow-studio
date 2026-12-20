@@ -1,0 +1,9 @@
+# Never upload local secrets or build/test leftovers when deploying from the CLI.
+.env
+.env.*
+!.env.example
+.claude/
+dist/
+test-results/
+playwright-report/
+blob-report/
