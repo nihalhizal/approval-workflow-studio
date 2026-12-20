@@ -63,8 +63,7 @@ TypeScript and Hono for the fictional company **Kestrel Works**; all data is syn
   see [Workflow and permissions](#workflow-and-permissions)
 - **REST API** for documents, workflow transitions, revisions, comments, role management and the
   audit log — see [API](#api)
-- **Isolated demo workspaces**: every visitor gets their own seeded copy of the data, kept in
-  Redis when deployed so it survives cold starts and is shared by all function instances
+- **Isolated demo workspaces**: every visitor gets their own seeded copy of the data
 - **Synthetic seed data**: 8 people and 14 documents in every workflow status, created by running
   the real workflow, so the seeded audit chain is genuine and verifies
 - Project scaffold: React 19 + Vite frontend, Hono API server, shared TypeScript contract
@@ -212,20 +211,27 @@ without internal details.
 - **Limit on new workspaces** (`server/rateLimit.ts`): every request without a valid cookie
   seeds a new workspace, so the deployed API lets one IP address start at most 30 per 10
   minutes and then answers `429` with `Retry-After`. Only creating a workspace counts; using
-  one never does. The counter is in Redis, shared by all function instances, under a SHA-256
-  hash of the address. The IP comes from `x-real-ip`, which Vercel sets itself and does not
-  take from the client. The local server has no limit: it is not behind such a proxy.
+  one never does. With Redis the counter is shared by all function instances and stored
+  under a SHA-256 hash of the address; without it, each instance counts on its own. The IP
+  comes from `x-real-ip`, which Vercel sets itself and does not take from the client. The
+  local server has no limit: it is not behind such a proxy.
 
 ### Storage
 
 The server picks its storage at start-up (`server/storage.ts`):
 
-- **Local development and tests**: in memory, in one process.
-- **Deployed (Vercel Functions)**: Upstash Redis over its REST API. The serverless entry
-  refuses to start without it, because in-memory data would differ from one function
-  instance to the next.
+- **Upstash Redis** over its REST API, when its connection is in the environment.
+- **Process memory** otherwise: local development, tests, and the live demo, which runs
+  without a database.
 
-Each workspace is stored as **one JSON snapshot with a version token**
+On Vercel, memory has a cost. Workspaces live in the memory of the function instance that
+serves the request, so a workspace is lost when its instance stops (after a quiet period
+or a new deployment), and if Vercel runs several instances at once, a visitor's requests can
+reach one that does not have their workspace. Either way the visitor silently gets a fresh
+copy of the demo data. That is acceptable for a short demo and keeps it free of external
+services; connecting Redis removes both problems without code changes.
+
+With Redis, each workspace is stored as **one JSON snapshot with a version token**
 (`server/repository/snapshot.ts`). A request loads the snapshot, runs the same service code
 on a copy, and writes it back only if the token is still the one it read — a compare-and-set
 done atomically by a small Lua script in Redis (`server/repository/upstash.ts`). If another
@@ -255,7 +261,7 @@ this API does not answer.
 | Frontend | React 19, TypeScript, Vite, React Router (data router), TanStack Query |
 | UI       | Tailwind CSS 4, Radix primitives (dialog, dropdown menu)               |
 | API      | Hono on Node.js, contract types shared with the client                 |
-| Storage  | In memory locally; Upstash Redis (REST) when deployed on Vercel        |
+| Storage  | In memory; Upstash Redis (REST) when connected                         |
 | Testing  | Vitest, React Testing Library, Playwright, axe-core                    |
 | Quality  | ESLint (strict type-checked + jsx-a11y), Prettier, GitHub Actions      |
 
@@ -273,9 +279,11 @@ npm run dev        # web on http://localhost:5174, API on http://localhost:8788
 
 1. Import the GitHub repository as a new Vercel project. `vercel.json` sets the install and
    build commands; no framework preset is needed.
-2. In the project's **Storage** tab, add **Upstash for Redis** from the Vercel Marketplace and
-   connect it to the project. This sets `KV_REST_API_URL` and `KV_REST_API_TOKEN`
-   (`UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` work too).
+2. Optional, for durable and shared workspaces: in the project's **Storage** tab, add
+   **Upstash for Redis** from the Vercel Marketplace and connect it to the project. This sets
+   `KV_REST_API_URL` and `KV_REST_API_TOKEN` (`UPSTASH_REDIS_REST_URL` and
+   `UPSTASH_REDIS_REST_TOKEN` work too). Without it the demo keeps workspaces in memory
+   (see [Storage](#storage)).
 3. Deploy. `npm run build:vercel` builds the frontend and writes the
    [Build Output API](https://vercel.com/docs/build-output-api) layout to `.vercel/output`:
    static files with long-lived caching for hashed assets, and one Node.js function that
@@ -353,6 +361,10 @@ docs/       screenshots
 
 ## Known limitations
 
+- The live demo runs without a database: a workspace can be lost when the function
+  instance holding it stops, and is then replaced by fresh demo data (see
+  [Storage](#storage)). The Redis-backed storage is implemented and tested, but not used by
+  the live demo.
 - Each request reads and writes the whole workspace snapshot. Concurrent writes to one
   workspace are serialized by retries, which is fine for one visitor's demo data but would
   not scale to many people writing to the same workspace.

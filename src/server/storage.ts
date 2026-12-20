@@ -16,10 +16,11 @@ import {
   type WorkspaceStore,
 } from './workspaces.ts';
 
-export function createWorkspaceStore(
-  env: Record<string, string | undefined>,
-  { requireDurable = false }: { requireDurable?: boolean } = {},
-): { store: WorkspaceStore; rateLimiter: RateLimiter; kind: 'upstash' | 'memory' } {
+export function createWorkspaceStore(env: Record<string, string | undefined>): {
+  store: WorkspaceStore;
+  rateLimiter: RateLimiter;
+  kind: 'upstash' | 'memory';
+} {
   const upstash = readUpstashConfig(env);
   if (upstash) {
     const redis = createUpstashClient(upstash);
@@ -30,12 +31,6 @@ export function createWorkspaceStore(
       rateLimiter: new UpstashRateLimiter(redis),
       kind: 'upstash',
     };
-  }
-  if (requireDurable) {
-    throw new Error(
-      'No workspace storage configured. Set UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN ' +
-        '(or connect Upstash for Redis to the Vercel project, which sets KV_REST_API_URL and KV_REST_API_TOKEN).',
-    );
   }
   return { store: new WorkspaceRegistry(), rateLimiter: new MemoryRateLimiter(), kind: 'memory' };
 }
