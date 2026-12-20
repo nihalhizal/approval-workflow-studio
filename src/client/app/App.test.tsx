@@ -4,6 +4,7 @@ import { API_ROUTES, USER_HEADER } from '@shared/api';
 import { PERSONA_STORAGE_KEY } from '@client/session/session';
 import { findPageHeading, renderApp, switchPersona } from '../../test/renderApp';
 import { installTestApi } from '../../test/testApi';
+import { MemoryRateLimiter } from '../../server/rateLimit';
 
 const tasks = () => screen.getByRole('region', { name: /needs your action/i });
 
@@ -153,6 +154,23 @@ describe('app shell', () => {
     api.failWith(null);
     await user.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await findPageHeading('Inbox')).toBeVisible();
+  });
+
+  it('explains when too many demo workspaces were started, without a pointless retry', async () => {
+    installTestApi({
+      workspaceCreationLimit: {
+        limiter: new MemoryRateLimiter(0),
+        clientKey: () => '203.0.113.9',
+      },
+    });
+    renderApp();
+
+    expect(await screen.findByText('The demo could not start')).toBeVisible();
+    expect(
+      screen.getByText(/too many new demo workspaces were started from your network/i),
+    ).toBeVisible();
+    expect(screen.getByText(/try again in 10 minutes/i)).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
   });
 
   it('offers a skip link to the main content', async () => {

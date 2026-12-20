@@ -34,6 +34,7 @@ import { parseAuditParams, parseDocumentListParams, toIssues } from '../shared/q
 import { DEFAULT_USER_ID } from './seed/content.ts';
 import type { ServiceError, ServiceResult } from './service.ts';
 import { WriteContentionError } from './repository/snapshot.ts';
+import { RateLimitedError, type RateLimiter } from './rateLimit.ts';
 import {
   WorkspaceRegistry,
   isWorkspaceId,
@@ -49,6 +50,15 @@ export interface AppOptions {
   registry?: WorkspaceStore;
   /** Called for unexpected errors; defaults to `console.error`. */
   onUnexpectedError?: (error: unknown) => void;
+  /**
+   * Limits new workspaces per client. `clientKey` identifies the client (its IP
+   * address, from a header only a trusted proxy can set); when it returns null,
+   * the request is not limited. Without this option nothing is limited.
+   */
+  workspaceCreationLimit?: {
+    limiter: RateLimiter;
+    clientKey: (request: Request) => string | null;
+  };
 }
 
 type Env = { Variables: { workspace: Workspace } };
@@ -62,6 +72,7 @@ z.config(z.locales.en());
 export function createApp({
   registry = new WorkspaceRegistry(),
   onUnexpectedError = console.error,
+  workspaceCreationLimit,
 }: AppOptions = {}): Hono<Env> {
   const app = new Hono<Env>();
 
@@ -76,11 +87,20 @@ export function createApp({
     c.res.headers.set('Cache-Control', 'no-store');
   });
 
+  const checkCreationLimit = async (request: Request): Promise<void> => {
+    if (!workspaceCreationLimit) return;
+    const key = workspaceCreationLimit.clientKey(request);
+    if (key === null) return;
+    const result = await workspaceCreationLimit.limiter.take(key);
+    if (!result.allowed) throw new RateLimitedError(result.retryAfterSeconds);
+  };
+
   app.use('/api/*', async (c, next) => {
     if (c.req.path === API_ROUTES.health) return next();
     const cookie = parse(c.req.header('Cookie') ?? '', WORKSPACE_COOKIE)[WORKSPACE_COOKIE];
     const { workspace, created } = await registry.resolve(
       cookie !== undefined && isWorkspaceId(cookie) ? cookie : undefined,
+      { beforeCreate: () => checkCreationLimit(c.req.raw) },
     );
     c.set('workspace', workspace);
     await next();
@@ -264,6 +284,11 @@ export function createApp({
   app.onError((error) => {
     if (error instanceof WriteContentionError) {
       return errorResponse(503, { code: 'BUSY', message: error.message });
+    }
+    if (error instanceof RateLimitedError) {
+      const response = errorResponse(429, { code: 'RATE_LIMITED', message: error.message });
+      response.headers.set('Retry-After', String(error.retryAfterSeconds));
+      return response;
     }
     onUnexpectedError(error);
     // Never leak internals (stack traces, messages) to clients.

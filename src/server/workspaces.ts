@@ -46,6 +46,11 @@ export function isWorkspaceId(value: string): boolean {
   return WORKSPACE_ID_PATTERN.test(value);
 }
 
+export interface ResolveOptions {
+  /** Runs before a new workspace is created; throw to refuse it (rate limiting). */
+  beforeCreate?: () => Promise<void>;
+}
+
 export interface WorkspaceStore {
   /** How long an unused workspace is kept. */
   readonly ttlMs: number;
@@ -53,7 +58,10 @@ export interface WorkspaceStore {
    * Returns the workspace for `id`, or a newly seeded one when the id is
    * missing, unknown or expired. `created` tells the caller to (re)issue the cookie.
    */
-  resolve(id: string | undefined): Promise<{ workspace: Workspace; created: boolean }>;
+  resolve(
+    id: string | undefined,
+    options?: ResolveOptions,
+  ): Promise<{ workspace: Workspace; created: boolean }>;
   /** Replaces a workspace's data with a fresh seed, keeping its id. */
   reset(id: string): Promise<Workspace>;
 }
@@ -91,13 +99,17 @@ export class WorkspaceRegistry implements WorkspaceStore {
    * missing, malformed, unknown or expired. `created` tells the caller to
    * (re)issue the cookie.
    */
-  async resolve(id: string | undefined): Promise<{ workspace: Workspace; created: boolean }> {
+  async resolve(
+    id: string | undefined,
+    options: ResolveOptions = {},
+  ): Promise<{ workspace: Workspace; created: boolean }> {
     this.#evictExpired();
     const existing = id !== undefined ? this.#workspaces.get(id) : undefined;
     if (existing) {
       this.#touch(existing);
       return { workspace: existing, created: false };
     }
+    await options.beforeCreate?.();
     return { workspace: await this.#create(this.#createId()), created: true };
   }
 
@@ -163,11 +175,15 @@ export class SnapshotWorkspaceStore implements WorkspaceStore {
     this.#createToken = options.createToken ?? (() => crypto.randomUUID());
   }
 
-  async resolve(id: string | undefined): Promise<{ workspace: Workspace; created: boolean }> {
+  async resolve(
+    id: string | undefined,
+    options: ResolveOptions = {},
+  ): Promise<{ workspace: Workspace; created: boolean }> {
     if (id !== undefined && isWorkspaceId(id)) {
       const snapshot = await this.#store.load(id);
       if (snapshot) return { workspace: this.#workspace(id, snapshot), created: false };
     }
+    await options.beforeCreate?.();
     const newId = this.#createId();
     const snapshot = { token: this.#createToken(), data: await seededData(new Date(this.#now())) };
     if (!(await this.#store.save(newId, snapshot.data, null, snapshot.token))) {

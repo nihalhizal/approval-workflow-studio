@@ -9,10 +9,15 @@
 import { getRequestListener } from '@hono/node-server';
 import { createApp } from './app.ts';
 import { SECURITY_HEADERS } from './securityHeaders.ts';
+import { vercelClientIp } from './rateLimit.ts';
 import { createWorkspaceStore } from './storage.ts';
 
-const { store } = createWorkspaceStore(process.env, { requireDurable: true });
-const app = createApp({ registry: store });
+const { store, rateLimiter } = createWorkspaceStore(process.env, { requireDurable: true });
+const app = createApp({
+  registry: store,
+  // Behind Vercel the client IP comes from a header the platform sets itself.
+  workspaceCreationLimit: { limiter: rateLimiter, clientKey: vercelClientIp },
+});
 
 export default getRequestListener(async (request) => {
   const response = await app.fetch(request);

@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import { createApp } from '../server/app.ts';
+import { createApp, type AppOptions } from '../server/app.ts';
 import { WorkspaceRegistry } from '../server/workspaces.ts';
 
 export interface TestApi {
@@ -14,8 +14,12 @@ export interface TestApi {
  * tests exercise the actual client/server contract — permissions, seed data,
  * errors — without a network. Keeps the workspace cookie like a browser would.
  */
-export function installTestApi(): TestApi {
-  const app = createApp({ registry: new WorkspaceRegistry(), onUnexpectedError: () => undefined });
+export function installTestApi(options: Pick<AppOptions, 'workspaceCreationLimit'> = {}): TestApi {
+  const app = createApp({
+    registry: new WorkspaceRegistry(),
+    onUnexpectedError: () => undefined,
+    ...options,
+  });
   const requests: string[] = [];
   let cookie: string | null = null;
   let failure: number | null = null;

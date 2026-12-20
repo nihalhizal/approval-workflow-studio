@@ -33,6 +33,8 @@ server.use(async (c, next) => {
   await next();
   for (const [name, value] of Object.entries(SECURITY_HEADERS)) c.res.headers.set(name, value);
 });
+// No creation limit here: this server is for development and tests, and it is not
+// behind a proxy that would provide a client IP it could trust.
 const { store, kind } = createWorkspaceStore(process.env);
 server.route('/', createApp({ registry: store }));
 

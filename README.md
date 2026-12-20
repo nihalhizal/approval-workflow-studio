@@ -194,7 +194,8 @@ All routes are under `/api` and return JSON. Data routes need the demo user in t
 Errors share one shape — `{ error: { code, message, … } }` — with field-level `issues` for
 `400 VALIDATION_FAILED`, `reason` and `requiredRole` for `403 FORBIDDEN`, and `currentVersion`
 for `409 VERSION_CONFLICT`. Other codes: `401`, `404`, `413`, `415`, `422` (`COMMENT_REQUIRED`,
-`LAST_ADMIN`, `LIMIT_REACHED`), `500` without internal details.
+`LAST_ADMIN`, `LIMIT_REACHED`), `429 RATE_LIMITED` with `Retry-After`, `503 BUSY`, `500`
+without internal details.
 
 **Design decisions**
 
@@ -208,6 +209,12 @@ for `409 VERSION_CONFLICT`. Other codes: `401`, `404`, `413`, `415`, `422` (`COM
 - **Workspaces** (`server/workspaces.ts`): a random id in an `HttpOnly`, `SameSite=Lax` cookie
   selects the visitor's workspace. Unused workspaces expire after 24 hours; each holds at most
   200 documents. In memory, at most 500 are kept (least recently used dropped first).
+- **Limit on new workspaces** (`server/rateLimit.ts`): every request without a valid cookie
+  seeds a new workspace, so the deployed API lets one IP address start at most 30 per 10
+  minutes and then answers `429` with `Retry-After`. Only creating a workspace counts; using
+  one never does. The counter is in Redis, shared by all function instances, under a SHA-256
+  hash of the address. The IP comes from `x-real-ip`, which Vercel sets itself and does not
+  take from the client. The local server has no limit: it is not behind such a proxy.
 
 ### Storage
 
@@ -346,9 +353,9 @@ docs/       screenshots
   not scale to many people writing to the same workspace.
 - Document lists are filtered and sorted in memory. That suits the workspace cap of 200
   documents; a database implementation would push this into queries.
-- Requests without a cookie create new workspaces: in memory, a flood of them could push
-  active workspaces out of the 500-workspace cap; in Redis, it would fill the database until
-  the 24-hour expiry. A production deployment would add rate limiting.
+- Only workspace creation is rate limited, per IP address with a fixed window. Many
+  addresses (a botnet) could still create many workspaces, and visitors behind one shared
+  address share the limit. A real product would add per-account limits and bot protection.
 - Testing with a screen reader by a person has not been done (see [Testing](#testing)).
 
 ## Roadmap
